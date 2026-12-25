@@ -117,3 +117,13 @@ a.button {
   background: var(--paint-dark);
   color: #fff;
 }
+
+@media print {
+  :root {
+    background: none;
+  }
+
+  .screen-only {
+    display: none !important;
+  }
+}

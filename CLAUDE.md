@@ -97,6 +97,8 @@ kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüld�
   modele bırakılmaz, kod her cevabın başına koyar.
 - Farklı kelimelerle sorulan aynı arıza usta kaydını buldu, ısınma sorusuna karışmadı. Yalnızca
   birer kez denendi.
+- Usta kaydı ile kılavuz karşılaştırmasında aynı model, kendi yazdığımız 14 örneğin 14'ünü doğru
+  sınıfladı (`trial_review.py`). Karşılaştırma 3-9 sn sürüyor, kayıt beklemeden bitiyor.
 - **Bilinen eksik:** "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir deneme (10 dakikada
   en çok 800 lb) altı denemenin ikisinde gelmedi.
 
@@ -132,7 +134,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
 
 **5. QR ve prova**
-- [ ] `feat(web): makine QR kodu`
+- [x] `feat(web): makine QR kodu`
 - [ ] `build: tek uygulama olarak yayınla`
 - [ ] `fix: provada çıkan sorunlar`, ardından `v0.1.0` etiketi
 
@@ -165,5 +167,7 @@ Commit kuralları:
 
 - Kurulum: `npm install`
 - Geliştirme: `npm run dev`, sonra `http://localhost:5173/m/pres-3`
+- QR etiketi: `/m/pres-3/qr`. Kod, sayfanın açıldığı adresi taşır, `localhost`'tan basılan etiket
+  telefonda açılmaz.
 - Testler: `npm test`
 - Derleme ve tip denetimi: `npm run build`

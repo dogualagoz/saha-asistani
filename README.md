@@ -6,8 +6,9 @@ sorulunca bu kayıt da kaynak olarak çıkar.
 
 Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
 İşe yarayan adım tek dokunuşla kaydediliyor ve aynı arıza tekrar sorulunca usta kaydı olarak
-çıkıyor. Kayıtla kılavuz arasındaki çelişki henüz denetlenmiyor, QR kod henüz yok. Kararlar,
-kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
+çıkıyor. Ustanın kendi yazdığı adım kılavuzla karşılaştırılıyor, çelişki varsa ikisi yan yana
+gösteriliyor. Cevabı bulunamayan sorular ustaya sorulacaklar listesine düşüyor. Henüz yayında
+değil. Kararlar, kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma
 
@@ -42,11 +43,16 @@ npm install
 npm run dev
 ```
 
-Ekransız deneme modelleri aynı sorularla karşılaştırır, gerçek Gemini API çağrısı yapar.
-`backend` klasöründe:
+Makineye yapıştırılacak QR etiketi `/m/pres-3/qr` adresinde. Kod, sayfayı hangi adresten açtıysan
+onu taşır. Aynı Wi-Fi'daki bir telefonla denemek için ekranı `npm run dev -- --host` ile aç ve
+etiketi `localhost` yerine terminalde yazan `Network` adresinden aç.
+
+Ekransız denemeler gerçek Gemini API çağrısı yapar. İlki modelleri aynı sorularla karşılaştırır,
+ikincisi usta kaydı ile kılavuz karşılaştırmasını dener. `backend` klasöründe:
 
 ```bash
 .venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium
+.venv/bin/python trial_review.py gemini-3.5-flash-lite
 ```
 
 ## Belge

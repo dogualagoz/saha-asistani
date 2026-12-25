@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import AnswerView from './AnswerView.vue'
 import ManualSheet from './ManualSheet.vue'
 import OpenQuestions from './OpenQuestions.vue'
+import QrLabel from './QrLabel.vue'
 import {
   askQuestion,
   fetchMachine,
@@ -12,7 +13,7 @@ import {
   type Machine,
 } from './api'
 
-// QR kod /m/<makine> adresini açar. Ustaya sorulacaklar /m/<makine>/sorular adresindedir.
+// QR kod /m/<makine> adresini açar. /sorular ustaya sorulacakları, /qr basılacak etiketi gösterir.
 const [, machineId = '', view] = location.pathname.match(/^\/m\/([^/]+)(?:\/([^/]+))?/) ?? []
 const EXAMPLES = ['Basınç yavaş düşüyor', 'Pompalıyorum, basınç oluşmuyor', 'Piston geri inmiyor']
 
@@ -76,7 +77,7 @@ function startOver() {
 </script>
 
 <template>
-  <header class="plate">
+  <header class="plate screen-only">
     <template v-if="machine">
       <h1>{{ machine.name }}</h1>
       <p>{{ machine.model }}</p>
@@ -89,6 +90,7 @@ function startOver() {
     <section v-if="!machineId" class="stack">
       <p>Makinenin üstündeki QR kodu telefonunun kamerasıyla okut.</p>
       <a class="button" href="/m/pres-3">Örnek makineyi aç</a>
+      <a class="button button--quiet" href="/m/pres-3/qr">QR etiketini yazdır</a>
     </section>
 
     <p v-else-if="machineError" class="error" role="alert">{{ machineError }}</p>
@@ -98,6 +100,8 @@ function startOver() {
       :machine-id="machineId"
       @open="openCitation = $event"
     />
+
+    <QrLabel v-else-if="machine && view === 'qr'" :machine="machine" />
 
     <form v-else-if="machine && !asked" class="stack" @submit.prevent="ask(question)">
       <label for="question">Sorun ne?</label>
