@@ -22,8 +22,8 @@ LOCK = QuotedSource(page=7, quote="Use a padlock or other safe lockout device.")
 VALVE = QuotedSource(page=16, quote="Close release valve.")
 
 
-def check(*sources: QuotedSource, kind: str = "check") -> DraftStep:
-    return DraftStep(kind=kind, text="Adım", sources=list(sources))
+def check(*sources: QuotedSource, kind: str = "check", work: str = "look") -> DraftStep:
+    return DraftStep(kind=kind, work=work, text=work, sources=list(sources))
 
 
 def run(*steps: DraftStep):
@@ -80,6 +80,26 @@ def test_nearest_section_alone_means_not_found():
 
 def test_safety_card_is_added_when_manual_has_none():
     assert run(check(VALVE)).safety[0].sources == (GENERAL_SAFETY_SOURCE,)
+
+
+def test_safety_card_replaces_a_dropped_safety_step():
+    wrong_page = QuotedSource(page=16, quote=LOCK.quote)
+    answer = run(check(wrong_page, kind="safety"), check(LOCK, kind="safety"), check(VALVE))
+
+    assert answer.safety[0].sources == (GENERAL_SAFETY_SOURCE,)
+    assert len(answer.safety) == 2
+
+
+def test_easy_checks_come_before_replacing_parts():
+    answer = run(*(check(VALVE, work=work) for work in ("replace", "look", "open")))
+
+    assert [step.text for step in answer.checks] == ["look", "open", "replace"]
+
+
+def test_safety_steps_keep_their_order():
+    answer = run(*(check(LOCK, kind="safety", work=work) for work in ("open", "look")))
+
+    assert [step.text for step in answer.safety] == ["open", "look"]
 
 
 class BusyGemini:

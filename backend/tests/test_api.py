@@ -20,7 +20,8 @@ INVENTED = {"page": 16, "quote": "Replace the heating element."}
 class FakeGemini:
     def __init__(self, steps=(), error=None, same_fault=()):
         self.interactions = self
-        self.answer = {"steps": list(steps), "same_fault": list(same_fault)}
+        steps = [{"work": "look", **step} for step in steps]
+        self.answer = {"steps": steps, "same_fault": list(same_fault)}
         self.error = error
 
     def create(self, **request):
