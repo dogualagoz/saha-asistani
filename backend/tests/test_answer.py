@@ -16,7 +16,11 @@ from assistant.manual import Page
 
 PAGES = [
     Page("Kılavuz", 7, "Turn the power off.\nUse a padlock or other\nsafe lockout device."),
-    Page("Kılavuz", 16, "a) Close release valve. b) Contact factory for replacement."),
+    Page(
+        "Kılavuz",
+        16,
+        "Slow drop in pressure a) Close release valve. b) Contact factory for replacement.",
+    ),
 ]
 LOCK = QuotedSource(page=7, quote="Use a padlock or other safe lockout device.")
 VALVE = QuotedSource(page=16, quote="Close release valve.")
@@ -26,8 +30,9 @@ def check(*sources: QuotedSource, kind: str = "check", work: str = "look") -> Dr
     return DraftStep(kind=kind, work=work, text=work, sources=list(sources))
 
 
-def run(*steps: DraftStep):
-    return verify(Draft(steps=list(steps)), PAGES)
+def run(*steps: DraftStep, history=()):
+    draft = Draft(sections=[], steps=list(steps), same_fault=range(1, len(history) + 1))
+    return verify(draft, PAGES, history)
 
 
 def test_step_carries_page_and_original_sentence():
@@ -119,6 +124,16 @@ def test_quota_and_timeout_are_not_repeated(status_code):
     with pytest.raises(RuntimeError):
         send(gemini)
     assert not gemini.status_codes
+
+
+def test_section_titles_are_repeated_next_to_the_question():
+    contents = Page("Kılavuz", 3, "5.3 Pressure Loss........ 18")
+    section = Page("Kılavuz", 18, "5.3 Pressure Loss \nAll systems lose pressure.\n22.5 Metric Tons")
+    text = build_input([contents, section], "Basınç düşüyor")
+
+    assert text.count("5.3 Pressure Loss (s. 18)") == 1
+    assert "(s. 3)" not in text
+    assert text.index("</sayfa>") < text.index("(s. 18)") < text.index("Basınç düşüyor")
 
 
 def test_question_comes_after_the_manual():

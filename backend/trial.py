@@ -18,7 +18,7 @@ MANUAL = Path(__file__).parent.parent / "belgeler" / "carver-12-25-ton.pdf"
 
 # Soru ve cevabın dayanması beklenen sayfalar. Boş küme: "bulamadım" beklenir.
 QUESTIONS = [
-    ("Basınç yavaş yavaş düşüyor", {16, 18}),
+    ("Basınç yavaş yavaş düşüyor", {18}),
     ("Pompalıyorum ama hiç basınç oluşmuyor", {16, 19}),
     ("Piston geri inmiyor", {16}),
     ("Plaka ısınmıyor", set()),

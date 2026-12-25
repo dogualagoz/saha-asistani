@@ -22,7 +22,7 @@ class FakeGemini:
     def __init__(self, steps=(), error=None, same_fault=(), relation="absent"):
         self.interactions = self
         steps = [{"work": "look", **step} for step in steps]
-        self.answer = {"steps": steps, "same_fault": list(same_fault)}
+        self.answer = {"sections": [], "steps": steps, "same_fault": list(same_fault)}
         self.review = {"relation": relation, "text": "Kılavuz valfi kapat diyor."}
         self.review["sources"] = [] if relation == "absent" else [VALVE]
         self.error = error
@@ -338,8 +338,9 @@ def test_half_record_is_not_a_solution(api, clean, question_id):
 
 def test_undone_or_unmatched_records_do_not_appear(api, clean, question_id):
     record_id = save(api, question_id, check_index=0).json()["id"]
-    assert ask(api, FakeGemini()).json()["past_fixes"] == []
-    assert ask(api, FakeGemini(same_fault=[0, 7])).json()["past_fixes"] == []
+    for same_fault in ([], [0, 7]):
+        answer = ask(api, FakeGemini(same_fault=same_fault), text="Piston inmiyor").json()
+        assert answer["past_fixes"] == []
 
     api.delete(f"/api/records/{record_id}")
     gemini = FakeGemini(same_fault=[1])
