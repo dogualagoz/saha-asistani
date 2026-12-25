@@ -18,7 +18,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .manual import Page, locate
 
-SYSTEM_PROMPT = """\
+PART_NAMES = """\
+İngilizce parça adı kullanma: ram yerine "piston", seal yerine "keçe", release valve yerine \
+"tahliye valfi", gauge yerine "gösterge", rebuild kit yerine "yenileme takımı" yaz."""
+
+SYSTEM_PROMPT = f"""\
 Fabrikadaki bakım teknisyenine yardım ediyorsun. Tek bilgi kaynağın sana verilen kılavuz \
 sayfalarıdır. Kendi bilgini ekleme.
 
@@ -40,9 +44,8 @@ veriyorsa ilk check odur, denemenin nasıl yapılacağını ve sınır değerler
 Her check tek başına anlaşılsın: önce neye bakılacağını, sonra sorun varsa ne yapılacağını \
 söyle. Örnek: "Filtreye bak. Tıkalıysa temizle." Kılavuza bakmayı adım olarak yazma.
 
-En çok 2 safety ve 5 check yaz. Adımları Türkçe, kısa ve "sen" diliyle yaz. İngilizce \
-parça adı kullanma: ram yerine "piston", seal yerine "keçe", release valve yerine "tahliye \
-valfi", rebuild kit yerine "yenileme takımı" yaz. Sayıları ve birimleri kılavuzdaki gibi bırak.
+En çok 2 safety ve 5 check yaz. Adımları Türkçe, kısa ve "sen" diliyle yaz. {PART_NAMES} \
+Sayıları ve birimleri kılavuzdaki gibi bırak.
 
 Her adımı dayandığı cümleyle kaynaklandır. Alıntıyı kılavuzdan harfi harfine kopyala: \
 çevirme, kısaltma, üç nokta koyma, ayrı yerlerdeki metinleri birleştirme. Alıntı en az üç \
@@ -113,6 +116,14 @@ class Step:
 
 
 @dataclass(frozen=True)
+class Review:
+    """Usta kaydının kılavuzla ilişkisi: supports, absent, conflicts veya unsafe."""
+
+    relation: str
+    manual: Step | None = None
+
+
+@dataclass(frozen=True)
 class PastFix:
     """Bu makinede kaydedilmiş bir çözüm. Adımı yoksa yarım kayıttır."""
 
@@ -120,12 +131,20 @@ class PastFix:
     faults: tuple[str, ...]
     step: Step | None
     count: int
+    review: Review | None = None
+
+    @property
+    def relation(self) -> str:
+        if self.step and self.step.sources:
+            return "supports"  # Adım kılavuzdan seçilmişti
+        return self.review.relation if self.review else "unchecked"
 
 
 @dataclass
 class Answer:
     safety: list[Step] = field(default_factory=list)
     past_fixes: list[PastFix] = field(default_factory=list)
+    warnings: list[PastFix] = field(default_factory=list)
     unsolved_count: int = 0
     checks: list[Step] = field(default_factory=list)
     nearest: list[Step] = field(default_factory=list)
@@ -146,53 +165,64 @@ def is_genuine(source: QuotedSource, page_texts: dict[int, str]) -> bool:
     return locate(page_texts.get(source.page, ""), source.quote) is not None
 
 
-def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> Answer:
-    """Tek bir alıntısı bile doğrulanamayan adımı eler.
-
-    Kayıtlarda modelden yalnızca numara alınır, gösterilen metin veritabanından gelir.
-    """
+def sourced_step(text: str, sources: Sequence[QuotedSource], pages: list[Page]) -> Step | None:
+    """Tek bir alıntı bile sayfasında bulunamazsa adım yoktur."""
     titles = {page.number: page.title for page in pages}
     page_texts = {page.number: page.text for page in pages}
+    if not sources or not all(is_genuine(source, page_texts) for source in sources):
+        return None
+    return Step(
+        text.strip(),
+        tuple(Source(titles[s.page], s.page, " ".join(s.quote.split())) for s in sources),
+    )
 
+
+def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> Answer:
+    """Kaynağı doğrulanamayan adımı eler.
+
+    Kayıtlarda modelden yalnızca numara alınır, gösterilen metin veritabanından gelir. Güvenlik
+    kuralına aykırı veya henüz denetlenmemiş kayıt çözüm değil uyarıdır.
+    """
     answer = Answer()
     groups = {"safety": answer.safety, "check": answer.checks, "nearest": answer.nearest}
     # Güvenlik adımları modelin verdiği sırada kalır: enerjiyi kesmek en baştadır.
     for step in sorted(
         draft.steps, key=lambda s: WORK_ORDER.index(s.work) if s.kind == "check" else 0
     ):
-        if not step.sources or not all(is_genuine(s, page_texts) for s in step.sources):
+        if sourced := sourced_step(step.text, step.sources, pages):
+            groups[step.kind].append(sourced)
+        else:
             answer.dropped.append(step)
-            continue
-        sources = tuple(
-            Source(label=titles[s.page], page=s.page, quote=" ".join(s.quote.split()))
-            for s in step.sources
-        )
-        groups[step.kind].append(Step(text=step.text.strip(), sources=sources))
 
     for number in sorted(set(draft.same_fault)):
         if not 1 <= number <= len(history):
             continue
         fix = history[number - 1]
-        if fix.step:
-            answer.past_fixes.append(fix)
-        else:
+        if fix.step is None:
             answer.unsolved_count += fix.count
+        elif fix.relation in ("unsafe", "unchecked"):
+            answer.warnings.append(fix)
+        else:
+            answer.past_fixes.append(fix)
     answer.past_fixes.sort(key=lambda fix: fix.count, reverse=True)
 
     safety_dropped = any(step.kind == "safety" for step in answer.dropped)
-    if answer.found and (not answer.safety or safety_dropped):
+    if (answer.found or answer.warnings) and (not answer.safety or safety_dropped):
         answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))
     return answer
 
 
+def manual_text(pages: list[Page]) -> str:
+    return "\n\n".join(f'<sayfa no="{p.number}">\n{p.text}\n</sayfa>' for p in pages)
+
+
 def build_input(pages: list[Page], question: str, history: Sequence[PastFix] = ()) -> str:
     """Kılavuz başta, soru sondadır: değişmeyen baş kısım önbellekten ucuza okunur."""
-    manual = "\n\n".join(f'<sayfa no="{p.number}">\n{p.text}\n</sayfa>' for p in pages)
     records = "\n".join(
         f'<kayıt no="{number}">{escape(" / ".join(fix.faults))}</kayıt>'
         for number, fix in enumerate(history, start=1)
     )
-    parts = [manual, records, f"Teknisyenin sorusu: {question}"]
+    parts = [manual_text(pages), records, f"Teknisyenin sorusu: {question}"]
     return "\n\n".join(part for part in parts if part)
 
 
@@ -213,24 +243,17 @@ def send(client, **request):
             time.sleep(pause)
 
 
-def ask(
-    client,
-    model: str,
-    pages: list[Page],
-    question: str,
-    history: Sequence[PastFix] = (),
-    timeout: float = 60.0,
-):
-    """Denetlenmiş cevabı ve kullanım bilgisini döndürür."""
+def generate(client, model: str, prompt: str, text: str, schema: type[BaseModel], timeout=60.0):
+    """Modelin denetlenmemiş cevabını ve kullanım bilgisini döndürür."""
     interaction = send(
         client,
         model=model,
-        system_instruction=SYSTEM_PROMPT,
-        input=build_input(pages, question, history),
+        system_instruction=prompt,
+        input=text,
         response_format={
             "type": "text",
             "mime_type": "application/json",
-            "schema": Draft.model_json_schema(),
+            "schema": schema.model_json_schema(),
         },
         generation_config={"thinking_level": THINKING_LEVEL},
         store=False,
@@ -239,7 +262,15 @@ def ask(
     if interaction.status != "completed":
         raise NoAnswerError(f"Model cevabı tamamlamadı: {interaction.status}")
     try:
-        draft = Draft.model_validate_json(interaction.output_text or "")
+        draft = schema.model_validate_json(interaction.output_text or "")
     except ValidationError as error:
         raise NoAnswerError("Modelin cevabı beklenen biçimde değil") from error
-    return verify(draft, pages, history), interaction.usage
+    return draft, interaction.usage
+
+
+def ask(client, model: str, pages: list[Page], question: str, history: Sequence[PastFix] = ()):
+    """Denetlenmiş cevabı ve kullanım bilgisini döndürür."""
+    draft, usage = generate(
+        client, model, SYSTEM_PROMPT, build_input(pages, question, history), Draft
+    )
+    return verify(draft, pages, history), usage

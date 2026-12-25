@@ -3,18 +3,20 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
-from .answer import PastFix, Source, Step, ask, create_client
+from .answer import PastFix, Review, Source, Step, ask, create_client
 from .manual import load_pages, render_page
+from .review import review_step
 from .store import Store
 
 ROOT = Path(__file__).parents[2]
@@ -23,6 +25,7 @@ MANUAL_TITLE = "Carver kılavuzu"
 
 load_dotenv(ROOT / "backend" / ".env")
 logger = logging.getLogger("uvicorn.error")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 class Machine(BaseModel):
@@ -78,7 +81,14 @@ class StepOut(BaseModel):
     sources: list[SourceOut]
 
 
-class PastFixOut(StepOut):
+class ReviewOut(BaseModel):
+    """Usta kaydının kılavuzla ilişkisi ve kılavuzun o konuda ne dediği."""
+
+    relation: Literal["supports", "absent", "conflicts", "unsafe", "unchecked"]
+    manual: StepOut | None
+
+
+class PastFixOut(StepOut, ReviewOut):
     id: UUID
     count: int
 
@@ -88,6 +98,7 @@ class AnswerOut(BaseModel):
     found: bool
     safety: list[StepOut]
     past_fixes: list[PastFixOut]
+    warnings: list[PastFixOut]
     unsolved_count: int
     checks: list[StepOut]
     nearest: list[StepOut]
@@ -125,14 +136,47 @@ def step_out(step: Step) -> StepOut:
     )
 
 
+def past_fix_out(fix: PastFix) -> PastFixOut:
+    manual = fix.review and fix.review.manual
+    return PastFixOut(
+        id=fix.id,
+        count=fix.count,
+        relation=fix.relation,
+        manual=manual and step_out(manual),
+        **step_out(fix.step).model_dump(),
+    )
+
+
+def load_step(row: dict) -> Step:
+    return Step(row["text"], tuple(Source(**source) for source in row["sources"]))
+
+
+def load_review(row: dict) -> Review:
+    return Review(row["relation"], row["manual"] and load_step(row["manual"]))
+
+
+def compare(client: genai.Client, fix_id: UUID, fault: str, step: str) -> Review:
+    """Ustanın yazdığı adımı kılavuzla karşılaştırır ve sonucu saklar."""
+    review, _ = review_step(client, MODEL, app.state.pages, fault, step)
+    app.state.store.set_review(fix_id, asdict(review))
+    return review
+
+
+def compare_later(client: genai.Client, fix: PastFix) -> None:
+    try:
+        compare(client, fix.id, " / ".join(fix.faults), fix.step.text)
+    except Exception:
+        logger.exception("Kayıt kılavuzla karşılaştırılamadı, sonraki soruda yeniden denenir")
+
+
 def past_fixes(machine_id: str) -> list[PastFix]:
     return [
         PastFix(
             id=row["id"],
             faults=tuple(row["faults"]),
-            step=row["step"]
-            and Step(row["step"]["text"], tuple(Source(**s) for s in row["step"]["sources"])),
+            step=row["step"] and load_step(row["step"]),
             count=row["count"],
+            review=row["review"] and load_review(row["review"]),
         )
         for row in app.state.store.past_fixes(machine_id)
     ]
@@ -148,11 +192,11 @@ def ask_question(
     question: Question,
     machine: Annotated[Machine, Depends(get_machine)],
     client: Annotated[genai.Client, Depends(get_client)],
+    background: BackgroundTasks,
 ) -> AnswerOut:
-    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     history = past_fixes(machine.id)
     try:
-        answer, _ = ask(client, model, app.state.pages, question.text, history)
+        answer, _ = ask(client, MODEL, app.state.pages, question.text, history)
     except Exception as error:
         # Hata "bulamadım" gibi görünmemeli, teknisyen tekrar deneyebilmeli.
         logger.exception("Gemini cevap vermedi")
@@ -160,13 +204,16 @@ def ask_question(
 
     for step in answer.dropped:
         logger.warning("Kaynağı doğrulanamayan adım elendi: %s", step)
+    for fix in answer.warnings:
+        if fix.relation == "unchecked":
+            background.add_task(compare_later, client, fix)
     result = AnswerOut(
         found=answer.found,
-        safety=[step_out(step) for step in answer.safety] if answer.found else [],
-        past_fixes=[
-            PastFixOut(id=fix.id, count=fix.count, **step_out(fix.step).model_dump())
-            for fix in answer.past_fixes
-        ],
+        safety=[step_out(step) for step in answer.safety]
+        if answer.found or answer.warnings
+        else [],
+        past_fixes=[past_fix_out(fix) for fix in answer.past_fixes],
+        warnings=[past_fix_out(fix) for fix in answer.warnings],
         unsolved_count=answer.unsolved_count,
         checks=[step_out(step) for step in answer.checks],
         nearest=[] if answer.checks else [step_out(step) for step in answer.nearest],
@@ -196,6 +243,27 @@ def add_record(question_id: UUID, record: NewRecord) -> RecordOut:
     elif record.own_step:
         step = {"text": record.own_step, "sources": []}
     return RecordOut(id=app.state.store.add_record(question_id, step, fix_id))
+
+
+@app.post("/api/records/{record_id}/review")
+def review_record(
+    record_id: UUID, client: Annotated[genai.Client, Depends(get_client)]
+) -> ReviewOut:
+    """Kayıt bittikten sonra çağrılır, uzun sürse de hata verse de kayıt durur."""
+    record = app.state.store.get_record(record_id)
+    if record is None:
+        raise HTTPException(404, "Kayıt bulunamadı.")
+    if not record["step"] or record["step"]["sources"]:
+        raise HTTPException(422, "Bu kayıtta karşılaştırılacak bir usta adımı yok.")
+    if record["review"]:
+        review = load_review(record["review"])
+    else:
+        try:
+            review = compare(client, record["fix_id"], record["fault"], record["step"]["text"])
+        except Exception as error:
+            logger.exception("Kayıt kılavuzla karşılaştırılamadı")
+            raise HTTPException(502, "Şu an kılavuzla karşılaştıramadım.") from error
+    return ReviewOut(relation=review.relation, manual=review.manual and step_out(review.manual))
 
 
 @app.put("/api/records/{record_id}/note", status_code=204)

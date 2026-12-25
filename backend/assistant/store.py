@@ -23,6 +23,8 @@ create table if not exists records (
     note text,
     created_at timestamptz not null default now()
 );
+-- ustanın kendi yazdığı adımın kılavuzla karşılaştırması, boşsa henüz yapılmadı
+alter table records add column if not exists review jsonb;
 """
 
 # Kayıtların hepsi modele verilir. Bu sayı aşılınca önce benzer kayıtları seçen bir arama
@@ -70,12 +72,26 @@ class Store:
             return db.execute(
                 "select r.fix_id as id, count(*) as count,"
                 " (array_agg(r.step order by r.created_at))[1] as step,"
+                " (array_agg(r.review) filter (where r.review is not null))[1] as review,"
                 " array_agg(distinct q.text) as faults"
                 " from records r join questions q on q.id = r.question_id"
                 " where q.machine_id = %s"
                 " group by r.fix_id order by max(r.created_at) desc limit %s",
                 (machine_id, HISTORY_LIMIT),
             ).fetchall()
+
+    def get_record(self, record_id: UUID) -> dict | None:
+        with self.pool.connection() as db:
+            return db.execute(
+                "select r.fix_id, r.step, r.review, q.text as fault"
+                " from records r join questions q on q.id = r.question_id where r.id = %s",
+                (record_id,),
+            ).fetchone()
+
+    def set_review(self, fix_id: UUID, review: dict) -> None:
+        with self.pool.connection() as db:
+            query = "update records set review = %s where fix_id = %s"
+            db.execute(query, (Jsonb(review), fix_id))
 
     def set_note(self, record_id: UUID, note: str | None) -> bool:
         with self.pool.connection() as db:

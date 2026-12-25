@@ -30,6 +30,10 @@ yüz yüze ve gerçek telefonla gösterilecek.
 - Güvenlik adımını değiştiremez ve önüne geçemez.
 - Yarım kayıt çözüm değildir, yalnızca "bu arıza daha önce de yaşandı" bilgisidir.
 - Çelişki uyarısı kayıttan sonra çıkar, kaydı durdurmaz.
+- Yalnızca ustanın kendi yazdığı adım karşılaştırılır, listeden seçilen adım kılavuzdan gelir.
+- Karşılaştırılamamış kayıt çözüm olarak sunulmaz, uyarı olarak görünür ve arıza yeniden
+  sorulunca arka planda tekrar denenir.
+- Modelin çelişki iddiası da kılavuzda harfi harfine geçen bir alıntıya dayanmak zorundadır.
 
 ## Demo akışı
 
@@ -120,7 +124,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(api): kayıtları PostgreSQL'de sakla`
 - [x] `feat(web): tek dokunuşla kayıt ve geri al`
 - [x] `feat: usta kaydını kaynak olarak göster`
-- [ ] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
+- [x] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
 - [ ] `feat(web): çelişki uyarısı`
 - [ ] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
 
@@ -151,6 +155,8 @@ Commit kuralları:
 - Sunucu: `.venv/bin/uvicorn assistant.main:app --reload`
 - Ekransız deneme (gerçek API çağrısı, `GEMINI_API_KEY` ister):
   `.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium`
+- Kayıt ile kılavuz karşılaştırmasını dene (gerçek API çağrısı):
+  `.venv/bin/python trial_review.py gemini-3.5-flash-lite`
 
 `web` klasöründe (sunucu açıkken):
 

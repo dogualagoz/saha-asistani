@@ -18,19 +18,22 @@ INVENTED = {"page": 16, "quote": "Replace the heating element."}
 
 
 class FakeGemini:
-    def __init__(self, steps=(), error=None, same_fault=()):
+    def __init__(self, steps=(), error=None, same_fault=(), relation="absent"):
         self.interactions = self
         steps = [{"work": "look", **step} for step in steps]
         self.answer = {"steps": steps, "same_fault": list(same_fault)}
+        self.review = {"relation": relation, "text": "Kılavuz valfi kapat diyor."}
+        self.review["sources"] = [] if relation == "absent" else [VALVE]
         self.error = error
 
     def create(self, **request):
-        self.input = request["input"]
         if self.error:
             raise self.error
-        return SimpleNamespace(
-            status="completed", output_text=json.dumps(self.answer), usage=None
-        )
+        if request["response_format"]["schema"]["title"] == "DraftReview":
+            self.review_input, output = request["input"], self.review
+        else:
+            self.input, output = request["input"], self.answer
+        return SimpleNamespace(status="completed", output_text=json.dumps(output), usage=None)
 
 
 @pytest.fixture(scope="module")
@@ -186,9 +189,19 @@ def test_saved_fix_comes_back_with_its_strength(api, clean, question_id):
     assert fix["count"] == 2
 
 
+def compare(api, record_id, gemini):
+    app.dependency_overrides[get_client] = lambda: gemini
+    return api.post(f"/api/records/{record_id}/review")
+
+
+def save_own(api, question_id, relation, text="Hortum kelepçesini sıktım"):
+    record_id = save(api, question_id, own_step=text).json()["id"]
+    return compare(api, record_id, FakeGemini(relation=relation)).json()
+
+
 def test_most_repeated_fix_comes_first(api, clean, question_id):
     save(api, question_id, check_index=0)
-    save(api, question_id, own_step="Hortum kelepçesini sıktım")
+    save_own(api, question_id, "absent")
     answer = ask(api, FakeGemini(same_fault=[1, 2])).json()
     old = [fix["text"] for fix in answer["past_fixes"]].index("Tahliye valfini kapat.")
     save(api, answer["question_id"], past_fix_index=old)
@@ -198,6 +211,50 @@ def test_most_repeated_fix_comes_first(api, clean, question_id):
         ("Tahliye valfini kapat.", 2),
         ("Hortum kelepçesini sıktım", 1),
     ]
+
+
+def test_conflicting_record_is_shown_next_to_the_manual(api, clean, question_id):
+    review = save_own(api, question_id, "conflicts")
+    (fix,) = ask(api, FakeGemini(same_fault=[1])).json()["past_fixes"]
+
+    assert review["relation"] == fix["relation"] == "conflicts"
+    assert fix["text"] == "Hortum kelepçesini sıktım"
+    assert fix["manual"] == review["manual"]
+    assert fix["manual"]["sources"][0]["page"] == 16
+
+
+def test_unsafe_record_is_a_warning_not_a_solution(api, clean, question_id):
+    save_own(api, question_id, "unsafe")
+    answer = ask(api, FakeGemini(same_fault=[1])).json()
+
+    assert not answer["found"]
+    assert answer["past_fixes"] == []
+    assert [fix["relation"] for fix in answer["warnings"]] == ["unsafe"]
+    assert answer["safety"][0]["sources"][0]["label"] == "genel bilgi"
+    assert save(api, answer["question_id"], past_fix_index=0).status_code == 422
+
+
+def test_unchecked_record_waits_as_a_warning_and_is_checked_later(api, clean, question_id):
+    record_id = save(api, question_id, own_step="Hortum kelepçesini sıktım").json()["id"]
+    assert compare(api, record_id, FakeGemini(error=TimeoutError())).status_code == 502
+
+    answer = ask(api, FakeGemini(same_fault=[1], relation="supports")).json()
+    assert [fix["relation"] for fix in answer["warnings"]] == ["unchecked"]
+    assert answer["past_fixes"] == []
+
+    answer = ask(api, FakeGemini(same_fault=[1])).json()
+    assert [fix["relation"] for fix in answer["past_fixes"]] == ["supports"]
+
+
+def test_record_is_compared_once_and_only_if_it_has_an_own_step(api, clean, question_id):
+    own = save(api, question_id, own_step="<b>Kelepçeyi</b> sıktım").json()["id"]
+    gemini = FakeGemini(relation="supports")
+
+    assert compare(api, own, gemini).json()["relation"] == "supports"
+    assert "&lt;b&gt;Kelepçeyi&lt;/b&gt; sıktım" in gemini.review_input
+    assert compare(api, own, FakeGemini(error=TimeoutError())).json()["relation"] == "supports"
+    assert compare(api, save(api, question_id).json()["id"], gemini).status_code == 422
+    assert compare(api, uuid4(), gemini).status_code == 404
 
 
 def test_half_record_is_not_a_solution(api, clean, question_id):
