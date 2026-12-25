@@ -56,6 +56,11 @@ export const askQuestion = (machineId: string, text: string) =>
     body: JSON.stringify({ text }),
   })
 
+export function manualPageUrl(citation: Citation): string {
+  const query = new URLSearchParams(citation.quotes.map((quote) => ['quote', quote]))
+  return `/api/manual/pages/${citation.page}?${query}`
+}
+
 export function citationsOf(step: Step): Citation[] {
   const byPage = new Map<number, Citation>()
   for (const { label, page, quote } of step.sources) {

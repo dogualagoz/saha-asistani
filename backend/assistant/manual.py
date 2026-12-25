@@ -68,20 +68,20 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
     return first, last - first + 1
 
 
-def render_page(pdf_path: Path, number: int, quote: str = "") -> bytes:
-    """Sayfayı PNG olarak verir. Alıntı sayfada geçiyorsa üstünü işaretler."""
+def render_page(pdf_path: Path, number: int, quotes: list[str]) -> bytes:
+    """Sayfayı PNG olarak verir. Sayfada geçen alıntıların üstünü işaretler."""
     with _pdfium_lock:
         pdf = pypdfium2.PdfDocument(pdf_path)
         try:
             page = pdf[number - 1]
             image = page.render(scale=RENDER_SCALE).to_pil().convert("RGB")
             textpage = page.get_textpage()
-            found = locate(textpage.get_text_range(), quote)
-            rects = (
-                [textpage.get_rect(i) for i in range(textpage.count_rects(*found))]
-                if found
-                else []
-            )
+            text = textpage.get_text_range()
+            rects = []
+            for quote in quotes:
+                if found := locate(text, quote):
+                    count = textpage.count_rects(*found)
+                    rects.extend(textpage.get_rect(i) for i in range(count))
             height = page.get_height()
         finally:
             pdf.close()

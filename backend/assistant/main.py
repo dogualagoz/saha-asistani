@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from google import genai
 from pydantic import BaseModel, StringConstraints
 
@@ -120,7 +120,7 @@ def ask_question(
 
 
 @app.get("/api/manual/pages/{number}")
-def read_manual_page(number: int, quote: str = "") -> Response:
+def read_manual_page(number: int, quote: Annotated[list[str], Query()] = []) -> Response:
     if number not in {page.number for page in app.state.pages}:
         raise HTTPException(404, "Kılavuzda böyle bir sayfa yok.")
     image = render_page(MANUAL_PATH, number, quote)

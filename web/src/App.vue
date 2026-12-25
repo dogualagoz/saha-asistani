@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import AnswerView from './AnswerView.vue'
-import { askQuestion, fetchMachine, type Answer, type Machine } from './api'
+import ManualSheet from './ManualSheet.vue'
+import { askQuestion, fetchMachine, type Answer, type Citation, type Machine } from './api'
 
 // QR kod /m/<makine> adresini açar.
 const machineId = location.pathname.match(/^\/m\/([^/]+)/)?.[1] ?? ''
@@ -14,6 +15,7 @@ const asked = ref('')
 const answer = ref<Answer>()
 const error = ref('')
 const loading = ref(false)
+const openCitation = ref<Citation>()
 const result = ref<HTMLElement>()
 
 onMounted(async () => {
@@ -104,11 +106,13 @@ function startOver() {
         <p class="error" role="alert">{{ error }}</p>
         <button class="button button--primary" @click="ask(asked)">Tekrar sor</button>
       </template>
-      <AnswerView v-else-if="answer" :answer="answer" />
+      <AnswerView v-else-if="answer" :answer="answer" @open="openCitation = $event" />
 
       <button v-if="!loading" class="button" @click="startOver">Yeni soru</button>
     </section>
   </main>
+
+  <ManualSheet v-if="openCitation" :citation="openCitation" @close="openCitation = undefined" />
 </template>
 
 <style scoped>

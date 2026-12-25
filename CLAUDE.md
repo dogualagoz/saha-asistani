@@ -87,7 +87,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(api): soru uç noktası ve işaretli kılavuz sayfası`
 - [x] `feat(web): makine sayfası ve soru alanı`
 - [x] `feat(web): kaynaklı kontrol listesi`
-- [ ] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
+- [x] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
 
 **4. Kayıt, tekrar sorma, çelişki uyarısı**
 - [ ] `feat(api): kayıtları PostgreSQL'de sakla`

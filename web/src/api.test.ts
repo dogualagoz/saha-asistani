@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { citationsOf } from './api'
+import { citationsOf, manualPageUrl } from './api'
 
 const source = (page: number | null, quote: string) => ({ label: 'Kılavuz', page, quote })
 
@@ -14,4 +14,10 @@ test('aynı sayfadaki alıntılar tek kaynakta toplanır', () => {
 
 test('genel bilgi kılavuz sayfası gibi açılmaz', () => {
   expect(citationsOf({ text: 'Adım', sources: [source(null, '')] })).toEqual([])
+})
+
+test('sayfadaki bütün alıntılar işaretlenmek üzere istenir', () => {
+  const url = manualPageUrl({ label: 'Kılavuz', page: 18, quotes: ['800 lbs. & more', 'c'] })
+
+  expect(url).toBe('/api/manual/pages/18?quote=800+lbs.+%26+more&quote=c')
 })

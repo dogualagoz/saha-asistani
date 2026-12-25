@@ -76,6 +76,8 @@ def test_manual_page_is_an_image_and_quote_changes_it(api):
     plain = api.get("/api/manual/pages/16")
     marked = api.get("/api/manual/pages/16", params={"quote": VALVE["quote"]})
 
+    both = api.get("/api/manual/pages/16", params={"quote": [VALVE["quote"], "Replace ram seal"]})
+
     assert plain.headers["content-type"] == "image/png"
-    assert plain.content != marked.content
+    assert len({plain.content, marked.content, both.content}) == 3
     assert api.get("/api/manual/pages/99").status_code == 404
