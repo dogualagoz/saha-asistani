@@ -7,8 +7,8 @@ sorulunca bu kayıt da kaynak olarak çıkar.
 Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
 İşe yarayan adım tek dokunuşla kaydediliyor ve aynı arıza tekrar sorulunca usta kaydı olarak
 çıkıyor. Ustanın kendi yazdığı adım kılavuzla karşılaştırılıyor, çelişki varsa ikisi yan yana
-gösteriliyor. Cevabı bulunamayan sorular ustaya sorulacaklar listesine düşüyor. Henüz yayında
-değil. Kararlar, kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
+gösteriliyor. Cevabı bulunamayan sorular ustaya sorulacaklar listesine düşüyor. Şimdilik kendi
+bilgisayarında çalışıyor, internette yayında değil. Kararlar, kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma
 
@@ -28,24 +28,28 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
 
-[Google AI Studio](https://aistudio.google.com/apikey)'dan alınan anahtarı `backend/.env` dosyasına
-`GEMINI_API_KEY=...` olarak yaz, sonra sunucuyu aç:
+`backend/.env` dosyasına iki satır yaz. Anahtar [Google AI Studio](https://aistudio.google.com/apikey)'dan
+alınır, şifreyi sen belirlersin, telefon ilk açılışta onu sorar:
 
-```bash
-.venv/bin/uvicorn assistant.main:app --reload
+```
+GEMINI_API_KEY=...
+APP_PASSWORD=...
 ```
 
-Başka bir terminalde ekranı aç ve `http://localhost:5173/m/pres-3` adresine git:
+`web` klasöründe bir kez `npm install` çalıştır. Sonra repo kökünde:
 
 ```bash
-cd web
-npm install
-npm run dev
+./calistir.sh
 ```
 
-Makineye yapıştırılacak QR etiketi `/m/pres-3/qr` adresinde. Kod, sayfayı hangi adresten açtıysan
-onu taşır. Aynı Wi-Fi'daki bir telefonla denemek için ekranı `npm run dev -- --host` ile aç ve
-etiketi `localhost` yerine terminalde yazan `Network` adresinden aç.
+Komut uygulamanın ve QR etiketinin adresini yazar. Aynı Wi-Fi'daki telefonlar da bağlanabilir, macOS
+ilk seferde Python'un gelen bağlantıları kabul etmesi için izin sorabilir. QR kodu sayfayı hangi
+adresten açtıysan onu taşır: etiketi `localhost`'tan değil, komutun yazdığı adresten bas. Bilgisayar
+başka bir ağa geçince adres değişir ve eski etiket çalışmaz.
+
+Kod yazarken iki sunucuyu ayrı açmak daha rahattır, değişiklikler hemen görünür. `backend` klasöründe
+`.venv/bin/uvicorn assistant.main:app --reload`, `web` klasöründe `npm run dev`, sonra
+`http://localhost:5173/m/pres-3`.
 
 Ekransız denemeler gerçek Gemini API çağrısı yapar. İlki modelleri aynı sorularla karşılaştırır,
 ikincisi usta kaydı ile kılavuz karşılaştırmasını dener. `backend` klasöründe:

@@ -11,6 +11,8 @@ from uuid import UUID
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
@@ -23,6 +25,7 @@ from .store import Store
 ROOT = Path(__file__).parents[2]
 MANUAL_PATH = ROOT / "belgeler" / "carver-12-25-ton.pdf"
 MANUAL_TITLE = "Carver kılavuzu"
+SCREEN = ROOT / "web" / "dist"
 
 load_dotenv(ROOT / "backend" / ".env")
 logger = logging.getLogger("uvicorn.error")
@@ -302,3 +305,14 @@ def read_manual_page(number: int, quote: Annotated[list[str], Query()] = []) -> 
 
 app.post("/api/login", status_code=204)(log_in)
 app.include_router(api)
+app.mount("/assets", StaticFiles(directory=SCREEN / "assets", check_dir=False))
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def read_screen(path: str) -> FileResponse:
+    """Ekranın adresleri (/m/pres-3/qr gibi) tarayıcıda çözülür, hepsine aynı dosya gider."""
+    if path.startswith("api/"):
+        raise HTTPException(404, "Böyle bir adres yok.")
+    if not (SCREEN / "index.html").exists():
+        raise HTTPException(503, "Ekran derlenmemiş. web klasöründe npm run build çalıştır.")
+    return FileResponse(SCREEN / "index.html", headers={"Cache-Control": "no-cache"})

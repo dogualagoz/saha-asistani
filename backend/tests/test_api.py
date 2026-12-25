@@ -7,7 +7,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from assistant import auth
+from assistant import auth, main
 from assistant.main import MANUAL_PATH, api as api_router, app, get_client
 
 pytestmark = pytest.mark.skipif(
@@ -107,6 +107,17 @@ def test_changed_or_missing_password_closes_open_sessions(api, monkeypatch):
     monkeypatch.delenv("APP_PASSWORD")
     assert api.get("/api/machines/pres-3").status_code == 503
     assert api.post("/api/login", json={"password": ""}).status_code == 503
+
+
+def test_server_also_serves_the_screen(api, monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "SCREEN", tmp_path)
+    assert api.get("/m/pres-3").status_code == 503
+
+    (tmp_path / "index.html").write_text("<title>Saha Asistanı</title>")
+    api.cookies.clear()  # Şifre ekranının kendisi şifresiz açılır
+    for path in ("/", "/m/pres-3", "/m/pres-3/qr"):
+        assert "Saha Asistanı" in api.get(path).text
+    assert api.get("/api/yok").status_code == 404
 
 
 def test_unknown_machine(api):

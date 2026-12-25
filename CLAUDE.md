@@ -47,7 +47,8 @@ yüz yüze ve gerçek telefonla gösterilecek.
 6. "Başka bir şey yaptım" ile kılavuza aykırı bir kayıt girilir, uyarı görünür.
 7. "Plaka ısınmıyor" sorulur, sistem "bulamadım" der.
 
-İlk demoda yok: kalıp ayarı, ses kaydı saklama, çevrimdışı kullanım, giriş, belge yükleme.
+İlk demoda yok: kalıp ayarı, ses kaydı saklama, çevrimdışı kullanım, kullanıcı hesabı, belge
+yükleme. Girişte yalnızca ortak bir şifre var, telefon onu bir ay hatırlar.
 Şimdilik kapsam dışı: PLC, ERP, arıza tahmini, kullanıcı rolleri.
 
 ## Belge
@@ -64,6 +65,8 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
+- Şifre: `backend/.env` içindeki `APP_PASSWORD`. Tanımlı değilse sunucu soru, kayıt ve kılavuz
+  sayfası vermez. Şifre değişince açık oturumlar kapanır.
 - Kayıtlar: PostgreSQL. Adres `DATABASE_URL`, yoksa yerel `saha_asistani`. Testler ayrı bir
   veritabanı kullanır (`TEST_DATABASE_URL`, yoksa `saha_asistani_test`) ve tablolarını siler.
 - Veritabanı yoksa API testleri atlanır. Commit'ten önce atlanan test olmadığına bak.
@@ -135,7 +138,9 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 
 **5. QR ve prova**
 - [x] `feat(web): makine QR kodu`
-- [ ] `build: tek uygulama olarak yayınla`
+- [x] `feat: uygulamayı ortak şifreyle koru`
+- [x] `build: tek uygulama olarak çalıştır`
+- [ ] `build: kendi sunucumuza kur`
 - [ ] `fix: provada çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:
@@ -151,7 +156,16 @@ Commit kuralları:
 - Ekran metni Türkçe, koddaki adlar İngilizce.
 - Repo herkese açık. API anahtarı yalnızca `backend/.env` içinde durur, bu dosya commit edilmez.
 
+## Sunucuya kurarken
+
+Şimdilik uygulama bu bilgisayarda çalışıyor, sonra kendi sunucumuza kurulacak. O zaman bakılacaklar:
+HTTPS ve vekil sunucu ayarı (çerez yalnızca HTTPS'te gitsin), günlük soru sınırı, kılavuz PDF'inin
+elle kopyalanması, veritabanı yedeği.
+
 ## Komutlar
+
+Tek komutla çalıştırma, repo kökünde: `./calistir.sh`. Ekranı derler, ikisini de 8000 numaralı
+kapıdan sunar.
 
 `backend` klasöründe:
 
