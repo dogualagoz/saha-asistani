@@ -40,15 +40,18 @@ const print = () => window.print()
   justify-self: center;
   width: min(100%, 20rem);
   padding: 1.25rem 1rem;
-  border: 3px solid #000;
-  border-radius: 6px;
+  border: 2px solid #000;
+  border-radius: 16px;
   background: #fff;
   color: #000;
   text-align: center;
 }
 
 h2 {
-  font: 700 2.5rem/1 var(--display);
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 svg {
@@ -57,11 +60,13 @@ svg {
 }
 
 .label p {
-  font: 700 1.5rem/1.1 var(--display);
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .address {
   color: var(--ink-soft);
+  font-size: 0.9375rem;
   text-align: center;
   overflow-wrap: anywhere;
 }

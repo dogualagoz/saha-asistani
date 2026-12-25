@@ -1,18 +1,29 @@
 :root {
-  --paint: #1d4f43; /* pres gövdesinin yeşili */
-  --paint-dark: #143a31;
-  --floor: #e8ecea;
-  --sheet: #ffffff;
-  --ink: #15201d;
-  --ink-soft: #50605b;
-  --line: #c3ccc8;
-  --warning: #ffd21f; /* uyarı levhası sarısı */
-  --alarm: #a3241b;
-  --display: 'Barlow Condensed', sans-serif;
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #f3f5f5;
+  --ink: #14191a;
+  --ink-soft: #5a6466;
+  --line: #e1e5e5;
+  --field-line: #849090; /* yazı kutusu parlak ışıkta da seçilsin */
+  --accent: #0b6a4f;
+  --accent-soft: #e6f2ed;
+  --warning: #fff2c9;
+  --warning-ink: #6a4800;
+  --marker: #ffe88f; /* kılavuz sayfasındaki işaretle aynı sarı */
+  --alarm: #b3261e;
+  --alarm-soft: #fdeeec;
+  --radius: 14px;
   color: var(--ink);
-  background: var(--floor);
-  font: 400 1.125rem/1.45 'Barlow', sans-serif;
+  background: var(--page);
+  font:
+    400 1.0625rem/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 
 *,
@@ -24,12 +35,19 @@
 body,
 h1,
 h2,
+h3,
+h4,
 p,
 ol,
 ul,
 blockquote {
   margin: 0;
   padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
 }
 
 button,
@@ -45,53 +63,97 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.soft {
+  color: var(--ink-soft);
 }
 
 /* Eldivenle basılabilecek boyda düğme */
 .button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   width: 100%;
-  min-height: 60px;
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--paint);
-  border-radius: 6px;
-  background: var(--sheet);
-  color: var(--paint-dark);
+  min-height: 52px;
+  padding: 0.5rem 1.125rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 600;
   text-align: center;
-}
-
-a.button {
-  line-height: 2;
   text-decoration: none;
+  transition: background-color 0.12s;
 }
 
 .button--primary {
-  background: var(--paint);
+  background: var(--accent);
   color: #fff;
 }
 
-.button.button--quiet {
-  border-color: transparent;
+.button--tonal {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.button--quiet {
   background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--accent);
+}
+
+/* Bir satırın içinde duran düğme */
+.button--small {
+  width: auto;
+  min-height: 48px;
+  padding: 0 0.875rem;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.button:active {
+  filter: brightness(0.93);
 }
 
 .button:disabled {
-  opacity: 0.6;
+  background: var(--surface);
+  color: var(--ink-soft);
   cursor: default;
 }
 
 .field {
+  display: block;
   width: 100%;
-  padding: 0.75rem;
-  border: 2px solid var(--ink-soft);
-  border-radius: 6px;
-  background: var(--sheet);
-  resize: vertical;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--page);
+  resize: none;
+}
+
+.field:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
 }
 
 .field::placeholder {
@@ -99,24 +161,52 @@ a.button {
   opacity: 1;
 }
 
+.panel {
+  padding: 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Satırlar kutuyla değil ince çizgiyle ayrılır */
+.rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
 .relation {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
   font-weight: 600;
+}
+
+.relation.supports {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .relation.conflicts,
 .relation.unsafe {
+  background: var(--alarm-soft);
   color: var(--alarm);
 }
 
 .error {
-  padding: 1rem;
-  border-left: 6px solid var(--alarm);
-  background: var(--sheet);
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius);
+  background: var(--alarm-soft);
+  color: var(--alarm);
 }
 
-.button:active {
-  background: var(--paint-dark);
-  color: #fff;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @media print {

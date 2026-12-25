@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { citationsOf, type Citation, type Step } from './api'
 
 const props = defineProps<{ step: Step }>()
@@ -17,7 +18,7 @@ const general = computed(() => props.step.sources.filter((source) => source.page
       type="button"
       @click="$emit('open', citation)"
     >
-      {{ citation.label }}, s. {{ citation.page }}
+      <AppIcon name="page" />{{ citation.label }}, s. {{ citation.page }}
     </button>
     <span v-for="source in general" :key="source.label">Kaynak: {{ source.label }}</span>
   </div>
@@ -27,23 +28,24 @@ const general = computed(() => props.step.sources.filter((source) => source.page
 .sources {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  font-size: 1rem;
+  gap: 0 1rem;
+  color: var(--accent);
+  font-size: 0.9375rem;
 }
 
 button {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   min-height: 48px;
-  padding: 0.25rem 0.875rem;
-  border: 1.5px solid currentColor;
-  border-radius: 6px;
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--paint-dark);
+  color: inherit;
   font-weight: 600;
 }
 
 button:active {
-  background: var(--paint-dark);
-  color: #fff;
+  text-decoration: underline;
 }
 </style>

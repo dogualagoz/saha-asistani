@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { manualPageUrl, type Citation } from './api'
 
 const props = defineProps<{ citation: Citation }>()
@@ -37,13 +38,17 @@ const goBack = () => history.back()
 <template>
   <dialog ref="dialog" aria-labelledby="manual-title" @cancel.prevent="goBack">
     <header>
-      <h2 id="manual-title">{{ citation.label }}, s. {{ citation.page }}</h2>
-      <button type="button" @click="goBack">Kapat</button>
+      <h2 id="manual-title" class="heading">{{ citation.label }}, s. {{ citation.page }}</h2>
+      <button type="button" class="button button--small" @click="goBack">
+        <AppIcon name="close" />Kapat
+      </button>
     </header>
     <div class="quotes">
-      <blockquote v-for="quote in citation.quotes" :key="quote" lang="en">{{ quote }}</blockquote>
+      <blockquote v-for="quote in citation.quotes" :key="quote" lang="en">
+        <mark>{{ quote }}</mark>
+      </blockquote>
     </div>
-    <p v-if="failed" role="alert">Sayfa açılamadı. İnternetini kontrol edip tekrar dene.</p>
+    <p v-if="failed" class="error" role="alert">Sayfa açılamadı. İnternetini kontrol edip tekrar dene.</p>
     <div v-else ref="viewer" class="viewer">
       <img
         :src="url"
@@ -68,7 +73,7 @@ dialog {
   margin: 0 auto;
   padding: 0;
   border: 0;
-  background: var(--floor);
+  background: var(--page);
   color: var(--ink);
 }
 
@@ -83,48 +88,36 @@ header {
   justify-content: space-between;
   gap: 1rem;
   padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem 0.5rem 1.25rem;
-  background: var(--paint);
-  color: #fff;
-}
-
-h2 {
-  font: 700 1.5rem/1.1 var(--display);
-}
-
-header button {
-  min-height: 52px;
-  padding: 0 1rem;
-  border: 2px solid #fff;
-  border-radius: 6px;
-  background: transparent;
-  font-weight: 600;
-}
-
-header button:focus-visible {
-  outline-color: #fff;
 }
 
 /* Uzun alıntı kılavuz sayfasını ekrandan itmesin */
 .quotes {
+  display: grid;
   flex-shrink: 0;
+  gap: 0.5rem;
   max-height: 30dvh;
+  padding: 0.25rem 1.25rem 1rem;
   overflow: auto;
 }
 
-blockquote {
-  margin: 0.875rem 1.25rem 0;
-  padding: 0.125rem 0 0.125rem 0.75rem;
-  border-left: 6px solid var(--warning);
+mark {
+  padding: 0.0625rem 0.1875rem;
+  border-radius: 3px;
+  background: var(--marker);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-p {
-  padding: 1rem 1.25rem;
+.error {
+  margin: 0 1.25rem;
 }
 
 .viewer {
   flex: 1;
   min-height: 0;
-  margin-top: 0.875rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
   overflow: auto;
 }
 
@@ -132,7 +125,7 @@ img {
   display: block;
   width: 100%;
   height: auto;
-  background: var(--sheet);
+  background: #fff;
   cursor: zoom-in;
 }
 
@@ -143,9 +136,10 @@ img.zoomed {
 }
 
 .hint {
-  padding: 0.5rem 1.25rem calc(0.625rem + env(safe-area-inset-bottom));
+  padding: 0.625rem 1.25rem calc(0.625rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
   color: var(--ink-soft);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   text-align: center;
 }
 </style>

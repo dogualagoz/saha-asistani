@@ -45,18 +45,20 @@ async function save(questionId: string, record: NewRecord) {
 </script>
 
 <template>
-  <section class="open-questions">
-    <h2>Ustaya sorulacaklar</h2>
-    <p v-if="questions?.length">
+  <section>
+    <h2 class="title">Ustaya sorulacaklar</h2>
+    <p v-if="questions?.length" class="intro soft">
       Bunların cevabı kılavuzda yok. Bu arızayı giderdiysen ne yaptığını yaz, aynı sorun tekrar
       sorulunca usta kaydı olarak çıksın.
     </p>
-    <p v-else-if="questions">Cevap bekleyen soru yok.</p>
+    <p v-else-if="questions" class="intro soft">Cevap bekleyen soru yok.</p>
 
-    <ul v-if="questions?.length">
+    <ul v-if="questions?.length" class="rows">
       <li v-for="question in questions" :key="question.question_id">
-        <h3>{{ question.text }}</h3>
-        <p v-if="question.count > 1">{{ question.count }} kez soruldu</p>
+        <div>
+          <h3 class="heading">{{ question.text }}</h3>
+          <p v-if="question.count > 1" class="soft">{{ question.count }} kez soruldu</p>
+        </div>
         <OwnRecord
           v-if="saved.has(question.question_id)"
           v-bind="saved.get(question.question_id)!"
@@ -74,46 +76,21 @@ async function save(questionId: string, record: NewRecord) {
     </ul>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <a class="button" :href="`/m/${machineId}`">Yeni soru</a>
   </section>
 </template>
 
 <style scoped>
-.open-questions,
-ul {
-  display: grid;
-  gap: 1rem;
-}
-
-h2 {
-  font: 700 1.875rem/1.1 var(--display);
-}
-
-ul {
-  list-style: none;
+.intro {
+  margin: 0.5rem 0 1rem;
 }
 
 li {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-radius: 6px;
-  background: var(--sheet);
-}
-
-/* Form ve kayıt kartın içinde, ikinci bir kart gibi görünmesinler. */
-li :deep(form),
-li :deep(.own) {
-  padding: 0;
+  gap: 0.875rem;
+  padding: 1.25rem 0;
 }
 
 h3 {
-  margin: 0;
-  font: 700 1.5rem/1.1 var(--display);
   overflow-wrap: anywhere;
-}
-
-li > p {
-  color: var(--ink-soft);
 }
 </style>

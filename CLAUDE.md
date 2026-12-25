@@ -64,6 +64,9 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 ## Teknoloji
 
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
+- Görünüm: beyaz zemin, telefonun kendi yazı tipi, tek vurgu rengi, kutu yerine ince çizgi. Renkli
+  alan yalnızca anlam taşır: sarı güvenlik, kırmızı çelişki ve tehlike, yeşil kayıt. Düğmeler
+  eldivenle basılacak boyda (en az 48 px). Renkler ve ortak parçalar `web/src/style.css` içinde.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
 - Şifre: `backend/.env` içindeki `APP_PASSWORD`. Tanımlı değilse sunucu soru, kayıt ve kılavuz
   sayfası vermez. Şifre değişince açık oturumlar kapanır.
@@ -149,6 +152,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `fix(backend): arıza tablosu dışındaki bölümleri de tara`
 - [x] `fix: işe yarayan adımı listede tekrarlama`
 - [x] `fix(backend): aynı cümleyle yazılmış arızayı kodla eşleştir`
+- [x] `feat(web): arayüzü sade bir düzenle baştan tasarla`
 - [ ] `fix: gerçek telefonla denemede çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:

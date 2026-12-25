@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { saveNote, undoRecord } from './api'
 
 const props = defineProps<{ id: string }>()
@@ -39,54 +40,63 @@ const addNote = () =>
 <template>
   <div class="saved">
     <div class="line">
-      <p role="status">Kaydedildi{{ noteSaved ? ', notun da eklendi' : '' }}</p>
+      <p role="status"><AppIcon name="check" />Kaydedildi</p>
+      <button v-if="!noteOpen" type="button" @click="noteOpen = true">
+        {{ noteSaved ? 'Notu değiştir' : 'Not ekle' }}
+      </button>
       <button type="button" :disabled="busy" @click="undo">Geri al</button>
     </div>
     <form v-if="noteOpen" @submit.prevent="addNote">
       <label :for="`note-${id}`">Not</label>
       <textarea :id="`note-${id}`" v-model="note" class="field" rows="2" maxlength="500" />
-      <button class="button" :disabled="busy">Notu kaydet</button>
+      <button class="button button--tonal" :disabled="busy">Notu kaydet</button>
     </form>
-    <button v-else type="button" class="button button--quiet" @click="noteOpen = true">
-      {{ noteSaved ? 'Notu değiştir' : 'Not ekle' }}
-    </button>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </div>
 </template>
 
 <style scoped>
+.saved {
+  flex-basis: 100%;
+}
+
 .line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.375rem 0.375rem 0.375rem 1rem;
-  border-radius: 6px;
-  background: var(--paint);
-  color: #fff;
+  padding-left: 0.875rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.9375rem;
   font-weight: 600;
+}
+
+.line p {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .line button {
-  min-height: 52px;
-  padding: 0 1rem;
-  border: 2px solid #fff;
-  border-radius: 6px;
+  min-height: 48px;
+  padding: 0 0.75rem;
+  border: 0;
   background: transparent;
-  font-weight: 600;
-}
-
-.line button:focus-visible {
-  outline-color: #fff;
+  color: var(--ink);
 }
 
 form {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
 }
 
 label {
   font-weight: 600;
+}
+
+.error {
+  margin-top: 0.75rem;
 }
 </style>

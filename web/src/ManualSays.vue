@@ -17,14 +17,15 @@ defineEmits<{ open: [citation: Citation] }>()
 <style scoped>
 .manual {
   margin-top: 0.75rem;
-  padding: 0.75rem;
-  border: 1.5px solid var(--line);
-  border-radius: 6px;
+  padding: 0.75rem 0.875rem 0.125rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
 }
 
 h4 {
-  margin: 0;
-  font-size: 1rem;
   color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 </style>

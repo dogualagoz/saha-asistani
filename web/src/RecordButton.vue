@@ -10,10 +10,10 @@ defineEmits<{ save: []; undone: [] }>()
   <button
     v-else
     type="button"
-    class="button button--primary"
+    class="button button--tonal button--small"
     :disabled="disabled"
     @click="$emit('save')"
   >
-    Bu işe yaradı
+    İşe yaradı
   </button>
 </template>

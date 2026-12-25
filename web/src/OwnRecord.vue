@@ -33,9 +33,9 @@ onMounted(async () => {
     <p>{{ text ?? 'Arıza kaydedildi, çözümü yazılmadı.' }}</p>
     <SavedRecord :id="id" @undone="$emit('undone')" />
     <div v-if="text" role="status">
-      <p v-if="!review" class="waiting">Kılavuzla karşılaştırılıyor</p>
+      <p v-if="!review" class="soft">Kılavuzla karşılaştırılıyor</p>
       <template v-else>
-        <p :class="['relation', review.relation]">{{ RESULT[review.relation] }}</p>
+        <p :class="['result', review.relation]">{{ RESULT[review.relation] }}</p>
         <ManualSays v-if="review.manual" :step="review.manual" @open="$emit('open', $event)" />
       </template>
     </div>
@@ -46,12 +46,19 @@ onMounted(async () => {
 .own {
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
-  border-radius: 6px;
-  background: var(--sheet);
+  overflow-wrap: anywhere;
 }
 
-.waiting {
-  color: var(--ink-soft);
+.supports {
+  color: var(--accent);
+}
+
+.conflicts,
+.unsafe {
+  color: var(--alarm);
+}
+
+.result {
+  font-weight: 600;
 }
 </style>
