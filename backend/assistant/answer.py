@@ -272,11 +272,30 @@ def manual_text(pages: list[Page]) -> str:
     return "\n\n".join(f'<sayfa no="{p.number}">\n{p.text}\n</sayfa>' for p in pages)
 
 
+def same_words(question: str, history: Sequence[PastFix]) -> list[int]:
+    """Arızası aynı kelimelerle yazılmış kayıtların numaraları."""
+
+    def words(text: str) -> list[str]:
+        return re.findall(r"\w+", text.casefold())
+
+    return [
+        number
+        for number, fix in enumerate(history, start=1)
+        if words(question) in map(words, fix.faults)
+    ]
+
+
 def build_input(pages: list[Page], question: str, history: Sequence[PastFix] = ()) -> str:
-    """Kılavuz başta, soru sondadır: değişmeyen baş kısım önbellekten ucuza okunur."""
+    """Kılavuz başta, soru sondadır: değişmeyen baş kısım önbellekten ucuza okunur.
+
+    Aynı kelimelerle yazılmış kayıtlar modele gösterilmez. Model onları görünce farklı
+    kelimelerle yazılmış olanları aramayı bırakıyor.
+    """
+    known = same_words(question, history)
     records = "\n".join(
         f'<kayıt no="{number}">{escape(" / ".join(fix.faults))}</kayıt>'
         for number, fix in enumerate(history, start=1)
+        if number not in known
     )
     parts = [manual_text(pages), records, section_list(pages), f"Teknisyenin sorusu: {question}"]
     return "\n\n".join(part for part in parts if part)
@@ -329,4 +348,5 @@ def ask(client, model: str, pages: list[Page], question: str, history: Sequence[
     draft, usage = generate(
         client, model, SYSTEM_PROMPT, build_input(pages, question, history), Draft
     )
+    draft.same_fault += same_words(question, history)
     return verify(draft, pages, history), usage

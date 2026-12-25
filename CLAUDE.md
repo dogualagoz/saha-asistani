@@ -79,7 +79,9 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
   model eğitilmez. Açık model, gerçek fabrika verisinden önce aynı sorularla denenir.
 - Kılavuz tek isteğe sığdığı için tamamı verilir. Makinenin son 50 çözümünün arıza cümleleri
   veritabanından çekilip aynı isteğe eklenir. Model yalnızca aynı arızayı anlatanların
-  numarasını seçer, ekrandaki metin veritabanından gelir.
+  numarasını seçer, ekrandaki metin veritabanından gelir. Soruyla aynı kelimelerle yazılmış
+  kayıtları kod eşleştirir ve modele göstermez, çünkü model onları görünce diğerlerini atlıyor.
+- İşe yaradığı üstte gösterilen adım, kontrol listesinde tekrarlanmaz.
 - Kayıtları küçük bir dil modeliyle eşleştirmek denendi, tek başına yetmedi. Kendi yazdığımız 35
   Türkçe arıza cümlesinde en yakın cümle, MiniLM'de %69, e5-small'da %51 oranında aynı arızaydı.
   "Isınmıyor" ile "çok ısınıyor" karışıyor. Kayıt 50'yi geçince ön eleme için yeniden bakılır.
@@ -102,8 +104,11 @@ kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüld�
   birer kez denendi.
 - Usta kaydı ile kılavuz karşılaştırmasında aynı model, kendi yazdığımız 14 örneğin 14'ünü doğru
   sınıfladı (`trial_review.py`). Karşılaştırma 3-9 sn sürüyor, kayıt beklemeden bitiyor.
-- **Bilinen eksik:** "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir deneme (10 dakikada
-  en çok 800 lb) altı denemenin ikisinde gelmedi.
+- Arıza tablosu dışındaki bölümler atlanıyordu. Kılavuzun başlıkları sorunun yanına konup modele
+  önce ilgili bölümler yazdırılınca, "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir
+  deneme (10 dakikada en çok 800 lb) 6 denemede 1'den 44 denemede 40'a çıktı. Adımları bölümlerin
+  içine yazdırmak denendi, daha kötüydü.
+- **Bilinen eksik:** O deneme yaklaşık her on cevaptan birinde hâlâ gelmiyor.
 
 ## Yapım sırası ve commit planı
 
@@ -141,7 +146,10 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat: uygulamayı ortak şifreyle koru`
 - [x] `build: tek uygulama olarak çalıştır`
 - [ ] `build: kendi sunucumuza kur`
-- [ ] `fix: provada çıkan sorunlar`, ardından `v0.1.0` etiketi
+- [x] `fix(backend): arıza tablosu dışındaki bölümleri de tara`
+- [x] `fix: işe yarayan adımı listede tekrarlama`
+- [x] `fix(backend): aynı cümleyle yazılmış arızayı kodla eşleştir`
+- [ ] `fix: gerçek telefonla denemede çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:
 

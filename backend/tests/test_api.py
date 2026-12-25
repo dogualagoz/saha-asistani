@@ -227,6 +227,17 @@ def test_saved_fix_comes_back_with_its_strength(api, clean, question_id):
     assert fix["count"] == 2
 
 
+def test_same_words_match_without_the_model(api, clean, question_id):
+    save(api, question_id, check_index=0)
+    other = ask(api, FakeGemini(), text="Pres basıncı tutmuyor").json()["question_id"]
+    save_own(api, other, "absent")
+    gemini = FakeGemini()
+
+    assert len(ask(api, gemini, text="basınç yavaş  düşüyor!").json()["past_fixes"]) == 1
+    assert "Pres basıncı tutmuyor</kayıt>" in gemini.input
+    assert "Basınç yavaş düşüyor</kayıt>" not in gemini.input
+
+
 def compare(api, record_id, gemini):
     app.dependency_overrides[get_client] = lambda: gemini
     return api.post(f"/api/records/{record_id}/review")
