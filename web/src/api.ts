@@ -54,6 +54,13 @@ export interface Answer {
 /** İşe yarayan adım. Boş bırakılırsa yarım kayıttır. */
 export type NewRecord = { check_index?: number; past_fix_index?: number; own_step?: string }
 
+/** Cevabı bulunamamış, ustanın çözümünü bekleyen soru. */
+export interface OpenQuestion {
+  question_id: string
+  text: string
+  count: number
+}
+
 /** Aynı kılavuz sayfasına dayanan alıntılar tek düğmede toplanır. */
 export interface Citation {
   label: string
@@ -79,6 +86,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchMachine = (id: string) =>
   request<Machine>(`/api/machines/${encodeURIComponent(id)}`)
+
+export const fetchOpenQuestions = (machineId: string) =>
+  request<OpenQuestion[]>(`/api/machines/${encodeURIComponent(machineId)}/open-questions`)
 
 const send = <T>(method: string, path: string, body?: object) =>
   request<T>(path, {

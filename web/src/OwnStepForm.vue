@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useId } from 'vue'
 import type { NewRecord } from './api'
 
-defineProps<{ saving: boolean }>()
+const { label = 'Başka bir şey yaptım', required = false } = defineProps<{
+  saving: boolean
+  label?: string
+  /** Boş bırakılıp yarım kayıt yapılamaz. */
+  required?: boolean
+}>()
 const emit = defineEmits<{ save: [record: NewRecord] }>()
 
+const fieldId = useId()
 const open = ref(false)
 const text = ref('')
 const field = ref<HTMLTextAreaElement>()
@@ -19,11 +25,11 @@ const submit = () => emit('save', text.value.trim() ? { own_step: text.value.tri
 </script>
 
 <template>
-  <button v-if="!open" type="button" class="button" @click="show">Başka bir şey yaptım</button>
+  <button v-if="!open" type="button" class="button" @click="show">{{ label }}</button>
   <form v-else @submit.prevent="submit">
-    <label for="own-step">Ne yaptın?</label>
+    <label :for="fieldId">Ne yaptın?</label>
     <textarea
-      id="own-step"
+      :id="fieldId"
       ref="field"
       v-model="text"
       class="field"
@@ -31,8 +37,10 @@ const submit = () => emit('save', text.value.trim() ? { own_step: text.value.tri
       maxlength="300"
       placeholder="Yaz ya da klavyedeki mikrofonla söyle"
     />
-    <p>Boş bırakıp da kaydedebilirsin.</p>
-    <button class="button button--primary" :disabled="saving">Kaydet</button>
+    <p v-if="!required">Boş bırakıp da kaydedebilirsin.</p>
+    <button class="button button--primary" :disabled="saving || (required && !text.trim())">
+      Kaydet
+    </button>
     <button type="button" class="button button--quiet" @click="open = false">Vazgeç</button>
   </form>
 </template>

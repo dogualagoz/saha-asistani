@@ -2,10 +2,18 @@
 import { nextTick, onMounted, ref } from 'vue'
 import AnswerView from './AnswerView.vue'
 import ManualSheet from './ManualSheet.vue'
-import { askQuestion, fetchMachine, type Answer, type Citation, type Machine } from './api'
+import OpenQuestions from './OpenQuestions.vue'
+import {
+  askQuestion,
+  fetchMachine,
+  fetchOpenQuestions,
+  type Answer,
+  type Citation,
+  type Machine,
+} from './api'
 
-// QR kod /m/<makine> adresini açar.
-const machineId = location.pathname.match(/^\/m\/([^/]+)/)?.[1] ?? ''
+// QR kod /m/<makine> adresini açar. Ustaya sorulacaklar /m/<makine>/sorular adresindedir.
+const [, machineId = '', view] = location.pathname.match(/^\/m\/([^/]+)(?:\/([^/]+))?/) ?? []
 const EXAMPLES = ['Basınç yavaş düşüyor', 'Pompalıyorum, basınç oluşmuyor', 'Piston geri inmiyor']
 
 const machine = ref<Machine>()
@@ -15,6 +23,7 @@ const asked = ref('')
 const answer = ref<Answer>()
 const error = ref('')
 const loading = ref(false)
+const openCount = ref(0)
 const openCitation = ref<Citation>()
 const result = ref<HTMLElement>()
 
@@ -23,10 +32,19 @@ onMounted(async () => {
   try {
     machine.value = await fetchMachine(machineId)
     document.title = `${machine.value.name} · Saha Asistanı`
+    await countOpenQuestions()
   } catch (reason) {
     machineError.value = (reason as Error).message
   }
 })
+
+async function countOpenQuestions() {
+  // Liste sorulamazsa soru sormak yine çalışmalı.
+  openCount.value = await fetchOpenQuestions(machineId).then(
+    (questions) => questions.length,
+    () => 0,
+  )
+}
 
 async function ask(text: string) {
   const trimmed = text.trim()
@@ -53,6 +71,7 @@ function startOver() {
   answer.value = undefined
   error.value = ''
   window.scrollTo({ top: 0 })
+  countOpenQuestions()
 }
 </script>
 
@@ -74,6 +93,12 @@ function startOver() {
 
     <p v-else-if="machineError" class="error" role="alert">{{ machineError }}</p>
 
+    <OpenQuestions
+      v-else-if="machine && view === 'sorular'"
+      :machine-id="machineId"
+      @open="openCitation = $event"
+    />
+
     <form v-else-if="machine && !asked" class="stack" @submit.prevent="ask(question)">
       <label for="question">Sorun ne?</label>
       <textarea
@@ -94,6 +119,10 @@ function startOver() {
           <button type="button" class="button" @click="ask(example)">{{ example }}</button>
         </li>
       </ul>
+
+      <a v-if="openCount" class="button button--quiet" :href="`/m/${machineId}/sorular`">
+        Ustaya sorulacaklar ({{ openCount }})
+      </a>
     </form>
 
     <section v-else-if="asked" class="stack">
@@ -169,11 +198,6 @@ label,
   background: var(--line);
   color: var(--ink-soft);
   opacity: 1;
-}
-
-a.button {
-  text-decoration: none;
-  line-height: 2;
 }
 
 #examples {

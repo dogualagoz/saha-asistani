@@ -30,6 +30,8 @@ yüz yüze ve gerçek telefonla gösterilecek.
 - Güvenlik adımını değiştiremez ve önüne geçemez.
 - Yarım kayıt çözüm değildir, yalnızca "bu arıza daha önce de yaşandı" bilgisidir.
 - Çelişki uyarısı kayıttan sonra çıkar, kaydı durdurmaz.
+- Cevapsız sorular `/m/<makine>/sorular` adresinde bekler. Çözümü yazılınca listeden düşer, yarım
+  veya güvenliğe aykırı kayıt yetmez. Yalnızca aynı metinli sorular birleştirilir.
 - Yalnızca ustanın kendi yazdığı adım karşılaştırılır, listeden seçilen adım kılavuzdan gelir.
 - Karşılaştırılamamış kayıt çözüm olarak sunulmaz, uyarı olarak görünür ve arıza yeniden
   sorulunca arka planda tekrar denenir.
@@ -127,7 +129,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
 - [x] `fix(backend): enerji kesme kartını her cevabın başına koy`
 - [x] `feat(web): çelişki uyarısı`
-- [ ] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
+- [x] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
 
 **5. QR ve prova**
 - [ ] `feat(web): makine QR kodu`

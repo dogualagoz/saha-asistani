@@ -103,7 +103,7 @@ async function save(record: NewRecord) {
   <section v-else class="card">
     <h3>{{ answer.found ? 'Kılavuzda cevabı yok' : 'Bulamadım' }}</h3>
     <p v-if="!answer.found">
-      Bu sorunun cevabı kılavuzda yok. Tahmin yürütmüyorum, ustana danış.
+      Bu sorunun cevabı kılavuzda yok, tahmin yürütmüyorum. Soruyu ustaya sorulacaklara ekledim.
     </p>
     <template v-if="answer.nearest.length">
       <h4>Kılavuzdaki en yakın bölüm</h4>

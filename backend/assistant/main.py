@@ -104,6 +104,12 @@ class AnswerOut(BaseModel):
     nearest: list[StepOut]
 
 
+class OpenQuestion(BaseModel):
+    question_id: UUID
+    text: str
+    count: int
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pages = load_pages(MANUAL_PATH, MANUAL_TITLE)
@@ -185,6 +191,11 @@ def past_fixes(machine_id: str) -> list[PastFix]:
 @app.get("/api/machines/{machine_id}")
 def read_machine(machine: Annotated[Machine, Depends(get_machine)]) -> Machine:
     return machine
+
+
+@app.get("/api/machines/{machine_id}/open-questions")
+def open_questions(machine: Annotated[Machine, Depends(get_machine)]) -> list[OpenQuestion]:
+    return app.state.store.open_questions(machine.id)
 
 
 @app.post("/api/machines/{machine_id}/questions")

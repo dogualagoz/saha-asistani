@@ -267,6 +267,28 @@ def test_record_is_compared_once_and_only_if_it_has_an_own_step(api, clean, ques
     assert compare(api, uuid4(), gemini).status_code == 404
 
 
+def test_unanswered_question_waits_for_the_expert(api, clean, question_id):
+    def waiting():
+        questions = api.get("/api/machines/pres-3/open-questions").json()
+        return [(question["text"], question["count"]) for question in questions]
+
+    assert waiting() == []  # Cevabı bulunan soru listeye girmez
+    ask(api, FakeGemini(), text="Kapak gıcırdıyor")
+    ask(api, FakeGemini(), text="Plaka ısınmıyor")
+    asked = ask(api, FakeGemini(), text="plaka ısınmıyor").json()["question_id"]
+    assert waiting() == [("plaka ısınmıyor", 2), ("Kapak gıcırdıyor", 1)]
+
+    save(api, asked)
+    save_own(api, asked, "unsafe", text="Şalteri kapatmadan rezistansı söktüm")
+    assert len(waiting()) == 2  # Yarım veya güvenliğe aykırı kayıt cevap değildir
+
+    record_id = save(api, asked, own_step="Rezistans kablosunu sıktım").json()["id"]
+    assert waiting() == [("Kapak gıcırdıyor", 1)]
+    api.delete(f"/api/records/{record_id}")
+    assert len(waiting()) == 2
+    assert api.get("/api/machines/yok/open-questions").status_code == 404
+
+
 def test_half_record_is_not_a_solution(api, clean, question_id):
     save(api, question_id)
     answer = ask(api, FakeGemini(same_fault=[1])).json()

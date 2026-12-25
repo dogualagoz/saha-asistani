@@ -57,6 +57,23 @@ class Store:
         with self.pool.connection() as db:
             return db.execute("select * from questions where id = %s", (question_id,)).fetchone()
 
+    def open_questions(self, machine_id: str) -> list[dict]:
+        """Ustaya sorulacaklar: cevabı bulunamamış ve henüz çözümü yazılmamış sorular.
+
+        Güvenliğe aykırı kayıt çözüm sayılmaz, soru listede kalır.
+        """
+        with self.pool.connection() as db:
+            return db.execute(
+                "select (array_agg(q.id order by q.asked_at desc))[1] as question_id,"
+                " (array_agg(q.text order by q.asked_at desc))[1] as text, count(*) as count"
+                " from questions q left join records r on r.question_id = q.id"
+                " and r.step is not null and r.review->>'relation' is distinct from 'unsafe'"
+                " where q.machine_id = %s and not q.found"
+                " group by lower(q.text) having count(r.id) = 0"
+                " order by max(q.asked_at) desc",
+                (machine_id,),
+            ).fetchall()
+
     def add_record(self, question_id: UUID, step: dict | None, fix_id: UUID | None) -> UUID:
         record_id = uuid4()
         with self.pool.connection() as db:

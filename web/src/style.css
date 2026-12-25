@@ -62,12 +62,17 @@ button {
   text-align: center;
 }
 
+a.button {
+  line-height: 2;
+  text-decoration: none;
+}
+
 .button--primary {
   background: var(--paint);
   color: #fff;
 }
 
-.button--quiet {
+.button.button--quiet {
   border-color: transparent;
   background: transparent;
   text-decoration: underline;
