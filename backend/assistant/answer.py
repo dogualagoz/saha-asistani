@@ -197,6 +197,32 @@ def sourced_step(text: str, sources: Sequence[QuotedSource], pages: list[Page]) 
     )
 
 
+def quoted_in(source: Source, steps: list[Step]) -> bool:
+    return any(
+        source.page == other.page
+        and (locate(source.quote, other.quote) or locate(other.quote, source.quote))
+        for step in steps
+        for other in step.sources
+    )
+
+
+def without_repeats(checks: list[Step], worked: list[Step]) -> list[Step]:
+    """Üstte işe yaradığı gösterilen adımları listeden çıkarır.
+
+    Model aynı adımı bazen arıza satırıyla birlikte alıntılar. O satır başka adımlarda da
+    geçebileceği için yalnızca adımın kendine ait satırlarına bakılır.
+    """
+    return [
+        step
+        for step in checks
+        if not any(
+            quoted_in(source, worked)
+            and not quoted_in(source, [other for other in checks if other is not step])
+            for source in step.sources
+        )
+    ]
+
+
 def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> Answer:
     """Kaynağı doğrulanamayan adımı eler.
 
@@ -222,6 +248,10 @@ def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> 
         else:
             answer.past_fixes.append(fix)
     answer.past_fixes.sort(key=lambda fix: (fix.relation == "conflicts", -fix.count))
+
+    if answer.checks:
+        answer.nearest.clear()
+        answer.checks = without_repeats(answer.checks, [fix.step for fix in answer.past_fixes])
 
     if answer.found or answer.warnings:
         answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))

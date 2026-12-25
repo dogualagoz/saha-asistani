@@ -100,7 +100,7 @@ async function save(record: NewRecord) {
     </ol>
   </section>
 
-  <section v-else class="card">
+  <section v-else-if="!answer.found || answer.nearest.length" class="card">
     <h3>{{ answer.found ? 'Kılavuzda cevabı yok' : 'Bulamadım' }}</h3>
     <p v-if="!answer.found">
       Bu sorunun cevabı kılavuzda yok, tahmin yürütmüyorum. Soruyu ustaya sorulacaklara ekledim.

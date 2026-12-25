@@ -233,7 +233,7 @@ def ask_question(
         warnings=[past_fix_out(fix) for fix in answer.warnings],
         unsolved_count=answer.unsolved_count,
         checks=[step_out(step) for step in answer.checks],
-        nearest=[] if answer.checks else [step_out(step) for step in answer.nearest],
+        nearest=[step_out(step) for step in answer.nearest],
     )
     saved = result.model_dump(mode="json", exclude={"question_id"})
     result.question_id = app.state.store.add_question(machine.id, question.text, saved)

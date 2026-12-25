@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
@@ -7,7 +8,10 @@ from assistant.answer import (
     GENERAL_SAFETY_SOURCE,
     Draft,
     DraftStep,
+    PastFix,
     QuotedSource,
+    Source,
+    Step,
     build_input,
     send,
     verify,
@@ -94,6 +98,32 @@ def test_easy_checks_come_before_replacing_parts():
     answer = run(*(check(VALVE, work=work) for work in ("replace", "look", "open")))
 
     assert [step.text for step in answer.checks] == ["look", "open", "replace"]
+
+
+def test_step_that_already_worked_is_not_repeated_in_the_list():
+    worked = Step("Valfi kapat.", (Source("Kılavuz", 16, "a) Close release valve."),))
+    history = [PastFix(uuid4(), ("Basınç düşüyor",), worked, count=1)]
+    factory = QuotedSource(page=16, quote="Contact factory for replacement.")
+
+    fault = QuotedSource(page=16, quote="Slow drop in pressure")
+    for extra in ((), (fault,)):
+        steps = check(*extra, VALVE), check(*extra, factory, work="replace")
+        assert [step.text for step in run(*steps, history=history).checks] == ["replace"]
+
+    shared = Step("Valfi kapat.", (Source("Kılavuz", 16, fault.quote), *worked.sources))
+    history = [PastFix(uuid4(), ("Basınç düşüyor",), shared, count=1)]
+    answer = run(check(fault, VALVE), check(fault, factory, work="replace"), history=history)
+    assert [step.text for step in answer.checks] == ["replace"]
+
+    only_repeated = run(check(VALVE), check(VALVE, kind="nearest"), history=history)
+    assert only_repeated.found
+    assert only_repeated.checks == only_repeated.nearest == []
+
+
+def test_own_step_does_not_hide_the_manual():
+    own = PastFix(uuid4(), ("Basınç düşüyor",), Step("Keçeyi sildim", ()), count=1)
+
+    assert run(check(VALVE), history=[own]).checks
 
 
 class BusyGemini:
