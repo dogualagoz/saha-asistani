@@ -1,9 +1,15 @@
+from types import SimpleNamespace
+
+import pytest
+
+from assistant import answer as answer_module
 from assistant.answer import (
     GENERAL_SAFETY_SOURCE,
     Draft,
     DraftStep,
     QuotedSource,
     build_input,
+    send,
     verify,
 )
 from assistant.manual import Page
@@ -74,6 +80,36 @@ def test_nearest_section_alone_means_not_found():
 
 def test_safety_card_is_added_when_manual_has_none():
     assert run(check(VALVE)).safety[0].sources == (GENERAL_SAFETY_SOURCE,)
+
+
+class BusyGemini:
+    def __init__(self, *status_codes):
+        self.interactions = self
+        self.status_codes = list(status_codes)
+
+    def create(self, **request):
+        if self.status_codes:
+            error = RuntimeError("Gemini hatası")
+            error.status_code = self.status_codes.pop(0)
+            raise error
+        return "cevap"
+
+
+def test_busy_model_is_asked_again(monkeypatch):
+    monkeypatch.setattr(answer_module, "time", SimpleNamespace(sleep=lambda seconds: None))
+
+    assert send(BusyGemini(503, 503)) == "cevap"
+    with pytest.raises(RuntimeError):
+        send(BusyGemini(503, 503, 503))
+
+
+@pytest.mark.parametrize("status_code", [429, None])
+def test_quota_and_timeout_are_not_repeated(status_code):
+    gemini = BusyGemini(status_code)
+
+    with pytest.raises(RuntimeError):
+        send(gemini)
+    assert not gemini.status_codes
 
 
 def test_question_comes_after_the_manual():

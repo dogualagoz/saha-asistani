@@ -10,9 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google import genai
 
-from assistant.answer import ask
+from assistant.answer import ask, create_client
 from assistant.manual import load_pages
 
 MANUAL = Path(__file__).parent.parent / "belgeler" / "carver-12-25-ton.pdf"
@@ -97,7 +96,7 @@ def main() -> int:
         return 2
 
     pages = load_pages(MANUAL, "Carver 12/25 ton kılavuzu")
-    client = genai.Client()
+    client = create_client()
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(lambda model: run_model(client, model, pages), models))
 

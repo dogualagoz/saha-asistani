@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
-from .answer import PastFix, Source, Step, ask
+from .answer import PastFix, Source, Step, ask, create_client
 from .manual import load_pages, render_page
 from .store import Store
 
@@ -109,7 +109,7 @@ app = FastAPI(title="Saha Asistanı", lifespan=lifespan)
 def get_client() -> genai.Client:
     if not os.environ.get("GEMINI_API_KEY"):
         raise HTTPException(503, "Sunucuda Gemini anahtarı tanımlı değil.")
-    return genai.Client()
+    return create_client()
 
 
 def get_machine(machine_id: str) -> Machine:
