@@ -93,6 +93,15 @@ button {
   opacity: 1;
 }
 
+.relation {
+  font-weight: 600;
+}
+
+.relation.conflicts,
+.relation.unsafe {
+  color: var(--alarm);
+}
+
 .error {
   padding: 1rem;
   border-left: 6px solid var(--alarm);

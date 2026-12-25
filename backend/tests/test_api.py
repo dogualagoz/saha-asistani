@@ -223,6 +223,16 @@ def test_conflicting_record_is_shown_next_to_the_manual(api, clean, question_id)
     assert fix["manual"]["sources"][0]["page"] == 16
 
 
+def test_conflicting_record_comes_after_the_others(api, clean, question_id):
+    save_own(api, question_id, "conflicts", text="Teflon bant sardım")
+    answer = ask(api, FakeGemini(same_fault=[1])).json()
+    save(api, answer["question_id"], past_fix_index=0)
+    save_own(api, question_id, "absent", text="Valfin yayını değiştirdim")
+    fixes = ask(api, FakeGemini(same_fault=[1, 2])).json()["past_fixes"]
+
+    assert [(fix["relation"], fix["count"]) for fix in fixes] == [("absent", 1), ("conflicts", 2)]
+
+
 def test_unsafe_record_is_a_warning_not_a_solution(api, clean, question_id):
     save_own(api, question_id, "unsafe")
     answer = ask(api, FakeGemini(same_fault=[1])).json()

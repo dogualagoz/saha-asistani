@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import ManualSays from './ManualSays.vue'
+import OwnRecord from './OwnRecord.vue'
 import OwnStepForm from './OwnStepForm.vue'
 import RecordButton from './RecordButton.vue'
-import SavedRecord from './SavedRecord.vue'
 import StepSources from './StepSources.vue'
-import { saveRecord, type Answer, type Citation, type NewRecord } from './api'
+import { RELATION_LABEL, saveRecord, type Answer, type Citation, type NewRecord } from './api'
 
 const props = defineProps<{ answer: Answer }>()
 defineEmits<{ open: [citation: Citation] }>()
@@ -32,7 +33,7 @@ async function save(record: NewRecord) {
 </script>
 
 <template>
-  <section v-if="answer.found" class="safety" aria-labelledby="safety">
+  <section v-if="answer.safety.length" class="safety" aria-labelledby="safety">
     <h3 id="safety">Önce güvenlik</h3>
     <ul>
       <li v-for="step in answer.safety" :key="step.text">
@@ -42,13 +43,28 @@ async function save(record: NewRecord) {
     </ul>
   </section>
 
+  <section v-if="answer.warnings.length" aria-labelledby="warnings">
+    <h3 id="warnings">Çözüm sayılmayan kayıtlar</h3>
+    <ul class="cards">
+      <li v-for="fix in answer.warnings" :key="fix.id" :class="{ danger: fix.relation === 'unsafe' }">
+        <p v-if="fix.relation === 'unsafe'" class="ban">Bunu yapma</p>
+        <p>{{ fix.text }}</p>
+        <p class="strength">Usta kaydı: bu makinede {{ fix.count }} kez yazıldı</p>
+        <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
+        <ManualSays v-if="fix.manual" :step="fix.manual" @open="$emit('open', $event)" />
+      </li>
+    </ul>
+  </section>
+
   <section v-if="answer.past_fixes.length" aria-labelledby="past">
     <h3 id="past">Bu makinede işe yaradı</h3>
     <ul class="cards">
       <li v-for="(fix, index) in answer.past_fixes" :key="fix.id">
         <p>{{ fix.text }}</p>
-        <p class="strength">Usta kaydı: {{ fix.count }} kez işe yaradı</p>
+        <p class="strength">Usta kaydı: bu makinede {{ fix.count }} kez işe yaradı</p>
+        <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
         <StepSources :step="fix" @open="$emit('open', $event)" />
+        <ManualSays v-if="fix.manual" :step="fix.manual" @open="$emit('open', $event)" />
         <RecordButton
           class="record"
           :saved-id="saved?.past_fix_index === index ? saved.id : undefined"
@@ -100,10 +116,13 @@ async function save(record: NewRecord) {
 
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <OwnStepForm v-if="!saved" :saving="saving" @save="save" />
-  <section v-else-if="ownRecord" class="card own">
-    <p>{{ saved.own_step ?? 'Arıza kaydedildi, çözümü yazılmadı.' }}</p>
-    <SavedRecord :id="saved.id" @undone="saved = undefined" />
-  </section>
+  <OwnRecord
+    v-else-if="ownRecord"
+    :id="saved.id"
+    :text="saved.own_step"
+    @open="$emit('open', $event)"
+    @undone="saved = undefined"
+  />
 </template>
 
 <style scoped>
@@ -164,12 +183,17 @@ ol {
   font-weight: 600;
 }
 
+.danger {
+  border: 3px solid var(--alarm);
+}
+
+.ban {
+  font: 700 1.5rem/1.2 var(--display);
+  color: var(--alarm);
+}
+
 .record {
   grid-column: 1 / -1;
   margin-top: 0.875rem;
-}
-
-.own > p {
-  margin-bottom: 0.75rem;
 }
 </style>

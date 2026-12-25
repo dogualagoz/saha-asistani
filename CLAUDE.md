@@ -25,7 +25,7 @@ yüz yüze ve gerçek telefonla gösterilecek.
 - Onay beklemeden kaynak olur, gücü yazılır: "bu preste 1 kez işe yaradı".
 - Güce puan verilmez. Gücü kaç kez işe yaradığı ve belgelerin ne dediği belirler:
   uyumlu, belgede yok, çelişiyor.
-- Belgeyle çelişirse ikisi kaynaklarıyla yan yana görünür.
+- Belgeyle çelişirse ikisi kaynaklarıyla yan yana görünür, çelişmeyen kayıtlardan sonra gelir.
 - Güvenlik adımıyla çelişen kayıt çözüm olarak sunulmaz, uyarı olarak işaretlenir.
 - Güvenlik adımını değiştiremez ve önüne geçemez.
 - Yarım kayıt çözüm değildir, yalnızca "bu arıza daha önce de yaşandı" bilgisidir.
@@ -125,7 +125,8 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(web): tek dokunuşla kayıt ve geri al`
 - [x] `feat: usta kaydını kaynak olarak göster`
 - [x] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
-- [ ] `feat(web): çelişki uyarısı`
+- [x] `fix(backend): enerji kesme kartını her cevabın başına koy`
+- [x] `feat(web): çelişki uyarısı`
 - [ ] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
 
 **5. QR ve prova**

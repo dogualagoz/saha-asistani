@@ -201,7 +201,7 @@ def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> 
             answer.warnings.append(fix)
         else:
             answer.past_fixes.append(fix)
-    answer.past_fixes.sort(key=lambda fix: fix.count, reverse=True)
+    answer.past_fixes.sort(key=lambda fix: (fix.relation == "conflicts", -fix.count))
 
     if answer.found or answer.warnings:
         answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))

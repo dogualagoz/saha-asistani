@@ -16,8 +16,25 @@ export interface Step {
   sources: Source[]
 }
 
-/** Bu makinede daha önce işe yaramış adım. */
-export interface PastFix extends Step {
+/** Usta kaydının kılavuzla ilişkisi. */
+export type Relation = 'supports' | 'absent' | 'conflicts' | 'unsafe' | 'unchecked'
+
+export const RELATION_LABEL: Record<Relation, string> = {
+  supports: 'Kılavuzla uyumlu',
+  absent: 'Kılavuzda geçmiyor',
+  conflicts: 'Kılavuzla çelişiyor',
+  unsafe: 'Güvenlik kuralına aykırı',
+  unchecked: 'Kılavuzla henüz karşılaştırılmadı',
+}
+
+/** Kılavuzun o konuda ne dediği, uyumlu veya çelişkili kayıtlarda bulunur. */
+export interface Review {
+  relation: Relation
+  manual: Step | null
+}
+
+/** Bu makinede daha önce yapılmış iş. */
+export interface PastFix extends Step, Review {
   id: string
   count: number
 }
@@ -27,6 +44,8 @@ export interface Answer {
   found: boolean
   safety: Step[]
   past_fixes: PastFix[]
+  /** Çözüm sayılmayan kayıtlar: güvenliğe aykırı veya henüz karşılaştırılmamış. */
+  warnings: PastFix[]
   unsolved_count: number
   checks: Step[]
   nearest: Step[]
@@ -73,6 +92,9 @@ export const askQuestion = (machineId: string, text: string) =>
 
 export const saveRecord = (questionId: string, record: NewRecord) =>
   send<{ id: string }>('POST', `/api/questions/${questionId}/records`, record)
+
+export const reviewRecord = (recordId: string) =>
+  send<Review>('POST', `/api/records/${recordId}/review`)
 
 export const saveNote = (recordId: string, text: string) =>
   send<null>('PUT', `/api/records/${recordId}/note`, { text })
