@@ -71,7 +71,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 **1. Kararlar ve temel**
 - [x] `docs: ürün kararları, kurallar ve commit planı`
 - [x] `feat(backend): kılavuzu sayfa numaralarıyla oku`
-- [ ] `feat(backend): kaynağı olmayan adımları ele`
+- [x] `feat(backend): kaynağı olmayan adımları ele`
 
 **2. Ekransız deneme**
 - [ ] `feat(backend): modelleri aynı sorularla karşılaştıran deneme`
