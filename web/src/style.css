@@ -1,0 +1,73 @@
+:root {
+  --paint: #1d4f43; /* pres gövdesinin yeşili */
+  --paint-dark: #143a31;
+  --floor: #e8ecea;
+  --sheet: #ffffff;
+  --ink: #15201d;
+  --ink-soft: #50605b;
+  --line: #c3ccc8;
+  --warning: #ffd21f; /* uyarı levhası sarısı */
+  --alarm: #a3241b;
+  --display: 'Barlow Condensed', sans-serif;
+  color: var(--ink);
+  background: var(--floor);
+  font: 400 1.125rem/1.45 'Barlow', sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ol,
+ul,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Eldivenle basılabilecek boyda düğme */
+.button {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--paint);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--paint-dark);
+  font-weight: 600;
+  text-align: center;
+}
+
+.button--primary {
+  background: var(--paint);
+  color: #fff;
+}
+
+.button:active {
+  background: var(--paint-dark);
+  color: #fff;
+}

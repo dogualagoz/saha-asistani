@@ -85,7 +85,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 
 **3. Soru ve kontrol listesi ekranı**
 - [x] `feat(api): soru uç noktası ve işaretli kılavuz sayfası`
-- [ ] `feat(web): makine sayfası ve soru alanı`
+- [x] `feat(web): makine sayfası ve soru alanı`
 - [ ] `feat(web): kaynaklı kontrol listesi`
 - [ ] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
 
@@ -124,3 +124,9 @@ Commit kuralları:
 - Sunucu: `.venv/bin/uvicorn assistant.main:app --reload`
 - Ekransız deneme (gerçek API çağrısı, `GEMINI_API_KEY` ister):
   `.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium`
+
+`web` klasöründe (sunucu açıkken):
+
+- Kurulum: `npm install`
+- Geliştirme: `npm run dev`, sonra `http://localhost:5173/m/pres-3`
+- Derleme ve tip denetimi: `npm run build`
