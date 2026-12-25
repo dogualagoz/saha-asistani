@@ -74,7 +74,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(backend): kaynağı olmayan adımları ele`
 
 **2. Ekransız deneme**
-- [ ] `feat(backend): modelleri aynı sorularla karşılaştıran deneme`
+- [x] `feat(backend): modelleri aynı sorularla karşılaştıran deneme`
 - [ ] `fix(backend): deneme sonucuna göre istemi düzelt` (gerekirse)
 - [ ] `docs: model kararı ve ölçüm sonuçları`
 
