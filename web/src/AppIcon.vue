@@ -4,6 +4,8 @@ const PATHS = {
   next: 'M9 5l7 7-7 7',
   close: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  send: 'M12 19V5M6 11l6-6 6 6',
+  stop: 'M7 7h10v10H7zM7 10h10M7 14h10',
   page: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   warning: 'M12 4L2.8 20h18.4zM12 10v4.5M12 17.2v.3',
 }

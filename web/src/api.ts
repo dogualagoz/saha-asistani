@@ -40,8 +40,14 @@ export interface PastFix extends Step, Review {
 }
 
 export interface Answer {
-  question_id: string
+  /** Soru sormayan mesajda (selam, teşekkür) boştur, saklanmaz. */
+  question_id: string | null
+  intent: 'fault' | 'job' | 'info' | 'other'
   found: boolean
+  /** Bilgi sorusunun cevabı veya sorulan işin adımları. */
+  info: Step[]
+  /** Sorulan işin bir adımı kılavuzda doğrulanamadığı için yazılmadı. */
+  incomplete: boolean
   safety: Step[]
   past_fixes: PastFix[]
   /** Çözüm sayılmayan kayıtlar: güvenliğe aykırı veya henüz karşılaştırılmamış. */
@@ -102,8 +108,11 @@ const send = <T>(method: string, path: string, body?: object) =>
 
 export const logIn = (password: string) => send<null>('POST', '/api/login', { password })
 
-export const askQuestion = (machineId: string, text: string) =>
-  send<Answer>('POST', `/api/machines/${encodeURIComponent(machineId)}/questions`, { text })
+export const askQuestion = (machineId: string, text: string, previousId?: string) =>
+  send<Answer>('POST', `/api/machines/${encodeURIComponent(machineId)}/questions`, {
+    text,
+    previous_id: previousId,
+  })
 
 export const saveRecord = (questionId: string, record: NewRecord) =>
   send<{ id: string }>('POST', `/api/questions/${questionId}/records`, record)

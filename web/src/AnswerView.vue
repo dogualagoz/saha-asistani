@@ -7,19 +7,25 @@ import OwnStepForm from './OwnStepForm.vue'
 import RecordButton from './RecordButton.vue'
 import StepSources from './StepSources.vue'
 import { RELATION_LABEL, saveRecord, type Answer, type Citation, type NewRecord } from './api'
+import type { Saved } from './conversation'
 
-const props = defineProps<{ answer: Answer }>()
+const props = defineProps<{ answer: Answer; questionsUrl: string }>()
 defineEmits<{ open: [citation: Citation] }>()
 
-const saved = ref<NewRecord & { id: string }>()
+const saved = defineModel<Saved>('saved')
 const saving = ref(false)
 const error = ref('')
+const numbered = computed(() => props.answer.intent === 'job' && props.answer.info.length > 1)
+// Bilgi sorusunda işe yarayacak bir iş yoktur. Cevabı bulunamayan soruya usta her zaman yazabilir.
+const canRecord = computed(
+  () => props.answer.question_id && (props.answer.intent === 'fault' || !props.answer.found),
+)
 const ownRecord = computed(
   () => saved.value?.check_index === undefined && saved.value?.past_fix_index === undefined,
 )
 
 async function save(record: NewRecord) {
-  if (saving.value) return
+  if (saving.value || !props.answer.question_id) return
   saving.value = true
   error.value = ''
   try {
@@ -34,8 +40,12 @@ async function save(record: NewRecord) {
 </script>
 
 <template>
-  <section v-if="answer.safety.length" class="safety" aria-labelledby="safety">
-    <h3 id="safety" class="heading"><AppIcon name="warning" />Önce güvenlik</h3>
+  <p v-if="answer.intent === 'other' && !answer.found">
+    Makinede ne olduğunu ya da neyi merak ettiğini yaz, kılavuza ve usta kayıtlarına bakayım.
+  </p>
+
+  <section v-if="answer.safety.length" class="safety">
+    <h3 class="heading"><AppIcon name="warning" />Önce güvenlik</h3>
     <ul>
       <li v-for="step in answer.safety" :key="step.text">
         <p>{{ step.text }}</p>
@@ -44,8 +54,8 @@ async function save(record: NewRecord) {
     </ul>
   </section>
 
-  <section v-if="answer.warnings.length" aria-labelledby="warnings">
-    <h3 id="warnings" class="heading">Çözüm sayılmayan kayıtlar</h3>
+  <section v-if="answer.warnings.length">
+    <h3 class="heading">Çözüm sayılmayan kayıtlar</h3>
     <ul class="notes">
       <li
         v-for="fix in answer.warnings"
@@ -61,8 +71,23 @@ async function save(record: NewRecord) {
     </ul>
   </section>
 
-  <section v-if="answer.past_fixes.length" aria-labelledby="past">
-    <h3 id="past" class="heading">Bu makinede işe yaradı</h3>
+  <section v-if="answer.info.length">
+    <ol class="rows">
+      <li v-for="(step, index) in answer.info" :key="step.text" :class="{ numbered }">
+        <span v-if="numbered" class="number" aria-hidden="true">{{ index + 1 }}</span>
+        <p class="step">{{ step.text }}</p>
+        <div class="actions">
+          <StepSources :step="step" @open="$emit('open', $event)" />
+        </div>
+      </li>
+    </ol>
+    <p v-if="answer.incomplete" class="panel">
+      Bir adımı kılavuzda doğrulayamadığım için yazmadım. Başlamadan kılavuz sayfasını aç.
+    </p>
+  </section>
+
+  <section v-if="answer.past_fixes.length">
+    <h3 class="heading">Bu makinede işe yaradı</h3>
     <ul class="rows">
       <li v-for="(fix, index) in answer.past_fixes" :key="fix.id">
         <p class="step">{{ fix.text }}</p>
@@ -87,8 +112,8 @@ async function save(record: NewRecord) {
     Bu arıza bu makinede daha önce {{ answer.unsolved_count }} kez kaydedildi, çözümü yazılmadı.
   </p>
 
-  <section v-if="answer.checks.length" aria-labelledby="checks">
-    <h3 id="checks" class="heading">Sırayla kontrol et</h3>
+  <section v-if="answer.checks.length">
+    <h3 class="heading">Sırayla kontrol et</h3>
     <ol class="rows">
       <li v-for="(step, index) in answer.checks" :key="step.text" class="numbered">
         <span class="number" aria-hidden="true">{{ index + 1 }}</span>
@@ -107,10 +132,11 @@ async function save(record: NewRecord) {
     </ol>
   </section>
 
-  <section v-else-if="!answer.found || answer.nearest.length">
+  <section v-else-if="answer.intent !== 'other' && (!answer.found || answer.nearest.length)">
     <h3 class="heading">{{ answer.found ? 'Kılavuzda cevabı yok' : 'Bulamadım' }}</h3>
     <p v-if="!answer.found" class="reason">
-      Bu sorunun cevabı kılavuzda yok, tahmin yürütmüyorum. Soruyu ustaya sorulacaklara ekledim.
+      Kılavuzda bunun cevabını bulamadım, tahmin yürütmüyorum. Soruyu
+      <a :href="questionsUrl">ustaya sorulacaklara</a> ekledim.
     </p>
     <div v-if="answer.nearest.length" class="panel nearest">
       <h4>Kılavuzdaki en yakın bölüm</h4>
@@ -122,9 +148,9 @@ async function save(record: NewRecord) {
   </section>
 
   <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <OwnStepForm v-if="!saved" :saving="saving" @save="save" />
+  <OwnStepForm v-if="!saved && canRecord" :saving="saving" @save="save"><slot /></OwnStepForm>
   <OwnRecord
-    v-else-if="ownRecord"
+    v-else-if="saved && ownRecord"
     :id="saved.id"
     :text="saved.own_step"
     @open="$emit('open', $event)"
@@ -242,6 +268,11 @@ async function save(record: NewRecord) {
 
 .reason {
   margin-top: 0.375rem;
+}
+
+.reason a {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .nearest {

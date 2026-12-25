@@ -18,14 +18,18 @@ const field = ref<HTMLTextAreaElement>()
 async function show() {
   open.value = true
   await nextTick()
-  field.value?.focus()
+  field.value?.focus({ preventScroll: true })
+  field.value?.form?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 const submit = () => emit('save', text.value.trim() ? { own_step: text.value.trim() } : {})
 </script>
 
 <template>
-  <button v-if="!open" type="button" class="button" @click="show">{{ label }}</button>
+  <div v-if="!open" class="chips">
+    <button type="button" class="chip" @click="show">{{ label }}</button>
+    <slot />
+  </div>
   <form v-else @submit.prevent="submit">
     <label class="heading" :for="fieldId">Ne yaptın?</label>
     <textarea
@@ -51,6 +55,12 @@ const submit = () => emit('save', text.value.trim() ? { own_step: text.value.tri
 form {
   display: grid;
   gap: 0.75rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .soft {

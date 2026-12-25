@@ -37,10 +37,24 @@ yüz yüze ve gerçek telefonla gösterilecek.
   sorulunca arka planda tekrar denenir.
 - Modelin çelişki iddiası da kılavuzda harfi harfine geçen bir alıntıya dayanmak zorundadır.
 
+## Sohbet
+
+- Ekran bir sohbettir, ama cevap serbest metin değildir: güvenlik kartı, kaynaklı adımlar ve
+  "İşe yaradı" düğmesi aynen durur. Model sohbet cümlesi yazmaz.
+- Devam sorusu önceki mesajlara bakılarak anlaşılır ("o nerede?"). Konuşma kaynak sayılmaz.
+- "Hiçbiri işe yaramadı" denince denenen adımlar ve kayıtlar yeniden önerilmez, bunu kod eler.
+- Arıza dışındaki sorular da cevaplanır ("Yağ nasıl eklenir?"). Kaynak kuralı aynıdır. Güvenlik
+  kartı yalnızca okunup geçilecek tek bir bilgide ("kaç ton basar?") gösterilmez.
+- Anlatılan işin bir adımı doğrulanamadıysa cevap "bir adımı yazmadım" uyarısıyla çıkar.
+- Tabloda modellerin değerleri yan yanaysa sayı yazılmaz, tablo açtırılır. Model bir kez başka
+  presin ağırlığını seçti, alıntı gerçek olduğu için denetim bunu yakalayamıyor.
+- Selam ve teşekkür ustaya sorulacaklara eklenmez.
+- Sohbet sekme kapanana kadar telefonda durur.
+
 ## Demo akışı
 
 1. QR okutulur, presin sayfası açılır.
-2. "Basınç yavaş düşüyor" sorulur.
+2. Sohbete "Basınç yavaş düşüyor" yazılır.
 3. Liste gelir: önce güvenlik, sonra kontroller. Kaynağa dokununca orijinal sayfa açılır.
 4. İşe yarayan adıma dokunulur, kayıt biter. "Geri al" vardır.
 5. İkinci telefondan aynı sorun sorulur, usta kaydı güvenlikten hemen sonra çıkar.
@@ -64,7 +78,7 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 ## Teknoloji
 
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
-- Görünüm: beyaz zemin, telefonun kendi yazı tipi, tek vurgu rengi, kutu yerine ince çizgi. Renkli
+- Görünüm: soru kutusu altta duran sohbet düzeni, beyaz zemin, telefonun kendi yazı tipi, tek vurgu rengi, kutu yerine ince çizgi. Renkli
   alan yalnızca anlam taşır: sarı güvenlik, kırmızı çelişki ve tehlike, yeşil kayıt. Düğmeler
   eldivenle basılacak boyda (en az 48 px). Renkler ve ortak parçalar `web/src/style.css` içinde.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
@@ -84,6 +98,10 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
   veritabanından çekilip aynı isteğe eklenir. Model yalnızca aynı arızayı anlatanların
   numarasını seçer, ekrandaki metin veritabanından gelir. Soruyla aynı kelimelerle yazılmış
   kayıtları kod eşleştirir ve modele göstermez, çünkü model onları görünce diğerlerini atlıyor.
+- Her mesaj iki istektir. `conversation.py` kılavuzsuz küçük bir istekle mesajın türünü ve tek başına
+  anlaşılan hâlini çıkarır (1-6 sn). Sonra arızayı `answer.py`, diğer soruları `info.py` kılavuzdan
+  cevaplar. Tek istemde birleştirmek denendi: 18. sayfadaki deneme 12'de 11'den 1'e düştü. Arıza
+  istemine yeni kural eklemeden önce bu ölçüm tekrarlanır.
 - İşe yaradığı üstte gösterilen adım, kontrol listesinde tekrarlanmaz.
 - Kayıtları küçük bir dil modeliyle eşleştirmek denendi, tek başına yetmedi. Kendi yazdığımız 35
   Türkçe arıza cümlesinde en yakın cümle, MiniLM'de %69, e5-small'da %51 oranında aynı arızaydı.
@@ -99,7 +117,7 @@ kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüld�
 | Cevap | arıza tablosunun dışına çıkmıyor | güvenlik ve sıra doğru | en ayrıntılısı |
 
 - `helium` düzeltilmiş istemle tam ölçülemedi: ücretsiz katmanda günde 20 istek hakkı var.
-- Ücretsiz katmanda `flash-lite` dakikada 15 istekle sınırlı.
+- Ücretsiz katmanda `flash-lite` dakikada 15 istekle sınırlı, yani dakikada en çok 7 mesaj.
 - Uydurma alıntı yalnızca `low` düzeyinde geldi (iki kez), kod ikisini de eledi.
 - Model enerji kesme kuralını iki kez yanlış sayfayla verdi, bir kez hiç yazmadı. Bu yüzden o kart
   modele bırakılmaz, kod her cevabın başına koyar.
@@ -153,6 +171,8 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `fix: işe yarayan adımı listede tekrarlama`
 - [x] `fix(backend): aynı cümleyle yazılmış arızayı kodla eşleştir`
 - [x] `feat(web): arayüzü sade bir düzenle baştan tasarla`
+- [x] `feat(backend): devam sorularını ve bilgi sorularını cevapla`
+- [x] `feat(web): ekranı sohbet düzenine çevir`
 - [ ] `fix: gerçek telefonla denemede çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:
