@@ -93,7 +93,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 
 **4. Kayıt, tekrar sorma, çelişki uyarısı**
 - [x] `feat(api): kayıtları PostgreSQL'de sakla`
-- [ ] `feat(web): tek dokunuşla kayıt ve geri al`
+- [x] `feat(web): tek dokunuşla kayıt ve geri al`
 - [ ] `feat(backend): usta kaydını kaynak olarak göster`
 - [ ] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
 - [ ] `feat(web): çelişki uyarısı`

@@ -1,9 +1,30 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import OwnStepForm from './OwnStepForm.vue'
+import SavedRecord from './SavedRecord.vue'
 import StepSources from './StepSources.vue'
-import type { Answer, Citation } from './api'
+import { saveRecord, type Answer, type Citation, type NewRecord } from './api'
 
-defineProps<{ answer: Answer }>()
+const props = defineProps<{ answer: Answer }>()
 defineEmits<{ open: [citation: Citation] }>()
+
+const saved = ref<NewRecord & { id: string }>()
+const saving = ref(false)
+const error = ref('')
+
+async function save(record: NewRecord) {
+  if (saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    const { id } = await saveRecord(props.answer.question_id, record)
+    saved.value = { id, ...record }
+  } catch (reason) {
+    error.value = `Kaydedilemedi. ${(reason as Error).message}`
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -27,6 +48,21 @@ defineEmits<{ open: [citation: Citation] }>()
             <p>{{ step.text }}</p>
             <StepSources :step="step" @open="$emit('open', $event)" />
           </div>
+          <SavedRecord
+            v-if="saved?.check_index === index"
+            :id="saved.id"
+            class="record"
+            @undone="saved = undefined"
+          />
+          <button
+            v-else
+            type="button"
+            class="button button--primary record"
+            :disabled="saving || !!saved"
+            @click="save({ check_index: index })"
+          >
+            Bu işe yaradı
+          </button>
         </li>
       </ol>
     </section>
@@ -42,6 +78,13 @@ defineEmits<{ open: [citation: Citation] }>()
         <StepSources :step="step" @open="$emit('open', $event)" />
       </div>
     </template>
+  </section>
+
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <OwnStepForm v-if="!saved" :saving="saving" @save="save" />
+  <section v-else-if="saved.check_index === undefined" class="own">
+    <p>{{ saved.own_step ?? 'Arıza kaydedildi, çözümü yazılmadı.' }}</p>
+    <SavedRecord :id="saved.id" @undone="saved = undefined" />
   </section>
 </template>
 
@@ -94,6 +137,16 @@ ol li {
   color: var(--paint);
 }
 
+.record {
+  grid-column: 1 / -1;
+  margin-top: 0.875rem;
+}
+
+.own > p {
+  margin-bottom: 0.75rem;
+}
+
+.own,
 .missing {
   padding: 1rem;
   border-radius: 6px;

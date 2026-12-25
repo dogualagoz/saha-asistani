@@ -5,7 +5,7 @@ bir kontrol listesi alır. İşe yarayan adıma dokununca kayıt oluşur, aynı 
 sorulunca bu kayıt da kaynak olarak çıkar.
 
 Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
-Kayıtlar saklanıyor ama henüz cevaplarda kullanılmıyor, QR kod henüz yok, cevaplar gerçek modelle henüz ölçülmedi.
+İşe yarayan adım tek dokunuşla kaydediliyor ama kayıtlar henüz cevaplarda kullanılmıyor, QR kod henüz yok, cevaplar gerçek modelle henüz ölçülmedi.
 Kararlar, kurallar ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma

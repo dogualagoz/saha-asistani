@@ -17,11 +17,15 @@ export interface Step {
 }
 
 export interface Answer {
+  question_id: string
   found: boolean
   safety: Step[]
   checks: Step[]
   nearest: Step[]
 }
+
+/** İşe yarayan adım. Boş bırakılırsa yarım kayıttır. */
+export type NewRecord = { check_index?: number; own_step?: string }
 
 /** Aynı kılavuz sayfasına dayanan alıntılar tek düğmede toplanır. */
 export interface Citation {
@@ -39,7 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new Error(OFFLINE)
   }
-  const body = await response.json().catch(() => null)
+  const body = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
     throw new Error(typeof body?.detail === 'string' ? body.detail : OFFLINE)
   }
@@ -49,12 +53,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const fetchMachine = (id: string) =>
   request<Machine>(`/api/machines/${encodeURIComponent(id)}`)
 
-export const askQuestion = (machineId: string, text: string) =>
-  request<Answer>(`/api/machines/${encodeURIComponent(machineId)}/questions`, {
-    method: 'POST',
+const send = <T>(method: string, path: string, body?: object) =>
+  request<T>(path, {
+    method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: body && JSON.stringify(body),
   })
+
+export const askQuestion = (machineId: string, text: string) =>
+  send<Answer>('POST', `/api/machines/${encodeURIComponent(machineId)}/questions`, { text })
+
+export const saveRecord = (questionId: string, record: NewRecord) =>
+  send<{ id: string }>('POST', `/api/questions/${questionId}/records`, record)
+
+export const saveNote = (recordId: string, text: string) =>
+  send<null>('PUT', `/api/records/${recordId}/note`, { text })
+
+export const undoRecord = (recordId: string) => send<null>('DELETE', `/api/records/${recordId}`)
 
 export function manualPageUrl(citation: Citation): string {
   const query = new URLSearchParams(citation.quotes.map((quote) => ['quote', quote]))

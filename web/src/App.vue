@@ -78,6 +78,7 @@ function startOver() {
       <label for="question">Sorun ne?</label>
       <textarea
         id="question"
+        class="field"
         v-model="question"
         rows="3"
         maxlength="300"
@@ -163,25 +164,11 @@ label,
   outline: none;
 }
 
-textarea {
-  width: 100%;
-  padding: 0.75rem;
-  border: 2px solid var(--ink-soft);
-  border-radius: 6px;
-  background: var(--sheet);
-  resize: vertical;
-}
-
-textarea::placeholder {
-  color: var(--ink-soft);
-  opacity: 1;
-}
-
 .button--primary:disabled {
   border-color: var(--line);
   background: var(--line);
   color: var(--ink-soft);
-  cursor: default;
+  opacity: 1;
 }
 
 a.button {
@@ -204,12 +191,6 @@ a.button {
 .examples .button {
   border-color: var(--line);
   text-align: left;
-}
-
-.error {
-  padding: 1rem;
-  border-left: 6px solid var(--alarm);
-  background: var(--sheet);
 }
 
 .loading span {
