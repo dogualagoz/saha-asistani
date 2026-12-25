@@ -15,10 +15,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
 
-Ekransız deneme gerçek API çağrısı yapar ve ücretlidir. Claude API girişi gerekir:
+Ekransız deneme gerçek Gemini API çağrısı yapar. [Google AI Studio](https://aistudio.google.com/apikey)'dan
+alınan anahtarı `backend/.env` dosyasına `GEMINI_API_KEY=...` olarak yaz, sonra:
 
 ```bash
-.venv/bin/python trial.py claude-haiku-5-5 claude-sonnet-5-6
+.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium
 ```
 
 ## Belge

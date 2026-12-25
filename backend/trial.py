@@ -1,16 +1,18 @@
 """Ekransız deneme: aynı soruları seçilen modellere sorar, kaynağı, hızı ve maliyeti yazar.
 
-Kullanım: python trial.py claude-haiku-5-5 claude-sonnet-5-6
+Kullanım: python trial.py gemini-3.5-flash-lite gemini-helium
 """
 
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import anthropic
+from dotenv import load_dotenv
+from google import genai
 
-from assistant.answer import NoAnswerError, ask
+from assistant.answer import ask
 from assistant.manual import load_pages
 
 MANUAL = Path(__file__).parent.parent / "belgeler" / "carver-12-25-ton.pdf"
@@ -24,21 +26,21 @@ QUESTIONS = [
     ("Elektrik motoru çalışmıyor", set()),
 ]
 
-# 1 milyon token için dolar: girdi, önbelleğe yazma, önbellekten okuma, çıktı.
-# Haiku fiyatı 100 bin tokene kadar olan istekler içindir, bu kılavuz onun altındadır.
-# https://platform.claude.com/docs/en/about-claude/pricing (25 Aralık 2026)
+# Ücretli katmanda 1 milyon token için dolar: girdi, önbellekten okuma, çıktı.
+# Çıktı fiyatına düşünme de dahildir. Ücretsiz katmanda fatura çıkmaz.
+# https://ai.google.dev/gemini-api/docs/pricing (25 Aralık 2026)
 PRICES = {
-    "claude-haiku-5-5": (0.10, 0.125, 0.01, 0.50),
-    "claude-sonnet-5-6": (2.00, 2.50, 0.10, 10.00),
+    "gemini-3.5-flash-lite": (0.30, 0.03, 2.50),
+    "gemini-helium": (1.50, 0.075, 7.50),
 }
 
 
 def cost(model: str, usage) -> float:
+    cached = usage.total_cached_tokens or 0
     counts = (
-        usage.input_tokens,
-        usage.cache_creation_input_tokens or 0,
-        usage.cache_read_input_tokens or 0,
-        usage.output_tokens,
+        (usage.total_input_tokens or 0) - cached,
+        cached,
+        (usage.total_output_tokens or 0) + (usage.total_thought_tokens or 0),
     )
     return sum(n * price for n, price in zip(counts, PRICES[model])) / 1_000_000
 
@@ -47,8 +49,8 @@ def run_question(client, model, pages, question, expected):
     start = time.monotonic()
     try:
         answer, usage = ask(client, model, pages, question)
-    except (NoAnswerError, anthropic.APIError) as error:
-        return False, None, None, f"\n[HATA] {question}\n    {error}"
+    except Exception as error:  # Bir sorunun hatası diğer ölçümleri durdurmasın
+        return False, None, None, f"\n[HATA] {question}\n    {type(error).__name__}: {error}"
     seconds = time.monotonic() - start
 
     cited = {source.page for step in answer.checks for source in step.sources}
@@ -68,13 +70,14 @@ def run_question(client, model, pages, question, expected):
             for source in step.sources:
                 page = f", s. {source.page}" if source.page else ""
                 lines.append(f"        {source.label}{page}: {source.quote[:140]}")
-    for text in answer.dropped:
-        lines.append(f"    Elendi (kaynak veya etiket yok): {text}")
+    for step in answer.dropped:
+        lines.append(f"    Elendi (alıntı doğrulanamadı): {step.text}")
+        lines.extend(f"        s. {s.page}: {s.quote[:140]}" for s in step.sources)
     return passed, seconds, dollars, "\n".join(lines)
 
 
 def run_model(client, model, pages):
-    # İlk soru kılavuzu önbelleğe yazar, diğerleri oradan okur.
+    # İlk soru kılavuzu önbelleğe alır, diğerleri oradan okuyabilir.
     first = run_question(client, model, pages, *QUESTIONS[0])
     with ThreadPoolExecutor() as pool:
         rest = pool.map(lambda q: run_question(client, model, pages, *q), QUESTIONS[1:])
@@ -88,8 +91,13 @@ def main() -> int:
         print(f"Model yaz. Fiyatı tanımlı olanlar: {', '.join(PRICES)}")
         return 2
 
+    load_dotenv(Path(__file__).parent / ".env")
+    if not os.environ.get("GEMINI_API_KEY"):
+        print("GEMINI_API_KEY yok. backend/.env dosyasına ekle, README'ye bak.")
+        return 2
+
     pages = load_pages(MANUAL, "Carver 12/25 ton kılavuzu")
-    client = anthropic.Anthropic(timeout=60.0, max_retries=1)
+    client = genai.Client()
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(lambda model: run_model(client, model, pages), models))
 

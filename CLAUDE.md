@@ -12,7 +12,8 @@ yüz yüze ve gerçek telefonla gösterilecek.
 1. Her bilginin kaynağı görünür: kılavuz sayfası, usta kaydı veya "genel bilgi".
 2. Kaynak yoksa sistem "bulamadım" der, en yakın sayfayı gösterir ve soruyu ustaya
    sorulacaklara ekler. Model kendi bilgisinden adım yazmaz.
-3. Kaynağı olmayan adımı kod eler. Bu iş modele bırakılmaz.
+3. Kaynağı olmayan adımı kod eler. Modelin verdiği alıntı söylediği sayfada harfi harfine
+   geçmiyorsa kaynak sayılmaz. Bu iş modele bırakılmaz.
 4. "Genel bilgi" yalnızca önceden yazılmış, bir insanın onayladığı güvenlik kartlarıdır.
 5. Güvenlik adımı her zaman en başta gelir. Sırayı kod belirler.
 6. Kayıt tek dokunuşla biter, yarım kayıt da kabul edilir, not isteğe bağlıdır.
@@ -57,12 +58,15 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
 - Kayıtlar: PostgreSQL.
-- Model: Claude API, kaynak gösterme (citations) açık. Citations, yapılandırılmış çıktıyla
-  (`output_config.format`) birlikte çalışmaz, bu yüzden cevap satır satır okunur.
+- Model: Gemini API (`google-genai`, Interactions API). Model her adım için sayfa ve birebir
+  alıntı verir, `backend/assistant/answer.py` alıntıyı sayfa metninde arar.
+- İstekler `store=False` ile gider, konuşma Google'da saklanmaz.
+- Ücretsiz katmanda Google içeriği ürünlerini geliştirmek için kullanır. Gerçek fabrika verisi
+  yalnızca ücretli katmanla gönderilir.
 - Belge arama sistemi yok, kılavuzun tamamı modele verilir.
 
-**Açık karar:** hangi model. Opus maliyeti yüzünden istenmiyor. Model adı kodda sabit değil,
-ayardan gelir.
+**Açık karar:** hangi Gemini modeli. Adaylar `gemini-3.5-flash-lite` (ucuz) ve `gemini-helium`
+(daha yetenekli), karar ekransız denemeden sonra. Claude API kullanılmayacak.
 
 ## Yapım sırası ve commit planı
 
@@ -75,6 +79,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 
 **2. Ekransız deneme**
 - [x] `feat(backend): modelleri aynı sorularla karşılaştıran deneme`
+- [x] `feat(backend): Gemini'ye geç, alıntıları kodla doğrula`
 - [ ] `fix(backend): deneme sonucuna göre istemi düzelt` (gerekirse)
 - [ ] `docs: model kararı ve ölçüm sonuçları`
 
@@ -108,7 +113,7 @@ Commit kuralları:
 
 - Küçük adımlarla ilerle, her adımın sonunda çalışan bir şey göster.
 - Ekran metni Türkçe, koddaki adlar İngilizce.
-- API anahtarı koda veya dosyaya yazılmaz, ortamdan okunur.
+- Repo herkese açık. API anahtarı yalnızca `backend/.env` içinde durur, bu dosya commit edilmez.
 
 ## Komutlar
 
@@ -116,5 +121,5 @@ Commit kuralları:
 
 - Kurulum: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 - Testler: `.venv/bin/python -m pytest -q`
-- Ekransız deneme (gerçek API çağrısı, ücretli):
-  `.venv/bin/python trial.py claude-haiku-5-5 claude-sonnet-5-6`
+- Ekransız deneme (gerçek API çağrısı, `GEMINI_API_KEY` ister):
+  `.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium`
