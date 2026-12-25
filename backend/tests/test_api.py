@@ -15,26 +15,42 @@ pytestmark = pytest.mark.skipif(
 )
 
 VALVE = {"page": 16, "quote": "Close release valve."}
+BALL = {"page": 16, "quote": "c) Replace ball."}
 INVENTED = {"page": 16, "quote": "Replace the heating element."}
 
 
 class FakeGemini:
-    def __init__(self, steps=(), error=None, same_fault=(), relation="absent"):
+    def __init__(
+        self,
+        steps=(),
+        error=None,
+        same_fault=(),
+        relation="absent",
+        intent="fault",
+        question="",
+        tried=(),
+        parts=(),
+    ):
         self.interactions = self
         steps = [{"work": "look", **step} for step in steps]
-        self.answer = {"sections": [], "steps": steps, "same_fault": list(same_fault)}
-        self.review = {"relation": relation, "text": "Kılavuz valfi kapat diyor."}
-        self.review["sources"] = [] if relation == "absent" else [VALVE]
+        review = {"relation": relation, "text": "Kılavuz valfi kapat diyor."}
+        review["sources"] = [] if relation == "absent" else [VALVE]
+        self.outputs = {
+            "DraftMessage": {"intent": intent, "question": question, "tried": list(tried)},
+            "Draft": {"sections": [], "steps": steps, "same_fault": list(same_fault)},
+            "InfoDraft": {"sections": [], "parts": list(parts)},
+            "DraftReview": review,
+        }
+        self.inputs = {}
         self.error = error
 
     def create(self, **request):
         if self.error:
             raise self.error
-        if request["response_format"]["schema"]["title"] == "DraftReview":
-            self.review_input, output = request["input"], self.review
-        else:
-            self.input, output = request["input"], self.answer
-        return SimpleNamespace(status="completed", output_text=json.dumps(output), usage=None)
+        kind = request["response_format"]["schema"]["title"]
+        self.inputs[kind] = request["input"]
+        output = json.dumps(self.outputs[kind])
+        return SimpleNamespace(status="completed", output_text=output, usage=None)
 
 
 @pytest.fixture(scope="module")
@@ -59,9 +75,10 @@ def api(database, monkeypatch):
     app.dependency_overrides.clear()
 
 
-def ask(api, gemini, machine="pres-3", text="Basınç yavaş düşüyor"):
+def ask(api, gemini, machine="pres-3", text="Basınç yavaş düşüyor", previous_id=None):
     app.dependency_overrides[get_client] = lambda: gemini
-    return api.post(f"/api/machines/{machine}/questions", json={"text": text})
+    question = {"text": text, "previous_id": previous_id}
+    return api.post(f"/api/machines/{machine}/questions", json=question)
 
 
 def test_answer_has_safety_and_sourced_checks(api):
@@ -216,7 +233,7 @@ def test_saved_fix_comes_back_with_its_strength(api, clean, question_id):
     answer = ask(api, gemini, text="Pres basıncı tutmuyor").json()
     (fix,) = answer["past_fixes"]
 
-    assert '<kayıt no="1">Basınç yavaş düşüyor</kayıt>' in gemini.input
+    assert '<kayıt no="1">Basınç yavaş düşüyor</kayıt>' in gemini.inputs["Draft"]
     assert answer["found"]
     assert answer["safety"][0]["sources"][0]["label"] == "genel bilgi"
     assert (fix["text"], fix["count"]) == ("Tahliye valfini kapat.", 1)
@@ -234,8 +251,8 @@ def test_same_words_match_without_the_model(api, clean, question_id):
     gemini = FakeGemini()
 
     assert len(ask(api, gemini, text="basınç yavaş  düşüyor!").json()["past_fixes"]) == 1
-    assert "Pres basıncı tutmuyor</kayıt>" in gemini.input
-    assert "Basınç yavaş düşüyor</kayıt>" not in gemini.input
+    assert "Pres basıncı tutmuyor</kayıt>" in gemini.inputs["Draft"]
+    assert "Basınç yavaş düşüyor</kayıt>" not in gemini.inputs["Draft"]
 
 
 def compare(api, record_id, gemini):
@@ -310,7 +327,7 @@ def test_record_is_compared_once_and_only_if_it_has_an_own_step(api, clean, ques
     gemini = FakeGemini(relation="supports")
 
     assert compare(api, own, gemini).json()["relation"] == "supports"
-    assert "&lt;b&gt;Kelepçeyi&lt;/b&gt; sıktım" in gemini.review_input
+    assert "&lt;b&gt;Kelepçeyi&lt;/b&gt; sıktım" in gemini.inputs["DraftReview"]
     assert compare(api, own, FakeGemini(error=TimeoutError())).json()["relation"] == "supports"
     assert compare(api, save(api, question_id).json()["id"], gemini).status_code == 422
     assert compare(api, uuid4(), gemini).status_code == 404
@@ -338,6 +355,64 @@ def test_unanswered_question_waits_for_the_expert(api, clean, question_id):
     assert api.get("/api/machines/yok/open-questions").status_code == 404
 
 
+def test_follow_up_is_understood_from_the_conversation(api, database, clean, question_id):
+    gemini = FakeGemini(question="Tahliye valfi nerede?", intent="info")
+    answer = ask(api, gemini, text="o nerede?", previous_id=question_id).json()
+
+    assert "<soru>Basınç yavaş düşüyor</soru>" in gemini.inputs["DraftMessage"]
+    assert "1. Tahliye valfini kapat." in gemini.inputs["DraftMessage"]
+    assert "Tahliye valfi nerede?" in gemini.inputs["InfoDraft"]
+    # Ustaya "o nerede?" değil, tek başına anlaşılan hâli sorulur
+    (waiting,) = api.get("/api/machines/pres-3/open-questions").json()
+    assert waiting["text"] == "Tahliye valfi nerede?"
+
+    gemini = FakeGemini(question="Basınç yavaş düşüyor")
+    ask(api, gemini, text="peki ya hortum?", previous_id=answer["question_id"])
+    turns = gemini.inputs["DraftMessage"]
+    assert turns.index("Basınç yavaş düşüyor") < turns.index("Tahliye valfi nerede?")
+
+
+def test_step_that_did_not_help_is_not_suggested_again(api, database, clean, question_id):
+    save(api, question_id, check_index=0)
+    step = {"kind": "check", "text": "Valfi kapalı tut.", "sources": [VALVE]}
+    gemini = FakeGemini([step], question="Basınç yavaş düşüyor", tried=[1, 9])
+    answer = ask(api, gemini, text="Hiçbiri işe yaramadı", previous_id=question_id).json()
+
+    assert "- Tahliye valfini kapat." in gemini.inputs["Draft"]
+    assert not answer["found"]
+    assert answer["checks"] == answer["past_fixes"] == answer["safety"] == []
+
+
+def test_described_job_keeps_its_order_and_starts_with_safety(api, database, clean):
+    parts = [
+        {"kind": "answer", "text": text, "sources": [source]}
+        for text, source in (("Bilyeyi değiştir.", BALL), ("Valfi kapat.", VALVE))
+    ]
+    gemini = FakeGemini(intent="job", parts=parts)
+    answer = ask(api, gemini, text="Bilye nasıl değişir?").json()
+
+    assert [step["text"] for step in answer["info"]] == ["Bilyeyi değiştir.", "Valfi kapat."]
+    assert answer["intent"] == "job" and answer["found"] and not answer["incomplete"]
+    assert answer["safety"][0]["sources"][0]["label"] == "genel bilgi"
+
+
+def test_unknown_conversation_is_rejected(api):
+    assert ask(api, FakeGemini(), previous_id=str(uuid4())).status_code == 404
+
+
+def test_first_question_is_stored_as_it_was_asked(api, database, clean):
+    asked = ask(api, FakeGemini(question="Başka bir şey"), text="Kapak gıcırdıyor").json()
+
+    assert rows(database, "questions")[UUID(asked["question_id"])]["text"] == "Kapak gıcırdıyor"
+
+
+def test_greeting_is_not_an_open_question(api, database, clean):
+    answer = ask(api, FakeGemini(intent="other"), text="Merhaba").json()
+
+    assert (answer["intent"], answer["question_id"], answer["found"]) == ("other", None, False)
+    assert api.get("/api/machines/pres-3/open-questions").json() == []
+
+
 def test_half_record_is_not_a_solution(api, clean, question_id):
     save(api, question_id)
     answer = ask(api, FakeGemini(same_fault=[1])).json()
@@ -356,7 +431,7 @@ def test_undone_or_unmatched_records_do_not_appear(api, clean, question_id):
     api.delete(f"/api/records/{record_id}")
     gemini = FakeGemini(same_fault=[1])
     assert ask(api, gemini).json()["past_fixes"] == []
-    assert "<kayıt" not in gemini.input
+    assert "<kayıt" not in gemini.inputs["Draft"]
 
 
 def test_record_text_cannot_break_out_of_its_tag(api, clean):
@@ -365,4 +440,4 @@ def test_record_text_cannot_break_out_of_its_tag(api, clean):
     gemini = FakeGemini()
     ask(api, gemini)
 
-    assert gemini.input.count("<kayıt") == 1
+    assert gemini.inputs["Draft"].count("<kayıt") == 1

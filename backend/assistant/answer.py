@@ -24,6 +24,14 @@ PART_NAMES = """\
 yerine "tablalar arası açıklık", seal yerine "keçe", release valve yerine \
 "tahliye valfi", gauge yerine "gösterge", rebuild kit yerine "yenileme takımı" yaz."""
 
+QUOTE_RULES = """\
+Alıntıyı kılavuzdan harfi harfine kopyala: çevirme, kısaltma, üç nokta koyma, ayrı yerlerdeki \
+metinleri birleştirme. Alıntı en az üç kelime olsun. Sayfa numarası, alıntıyı içine alan \
+<sayfa no="..."> etiketindeki numaradır."""
+
+# Bu istem arıza sorusuna göre ölçüldü. Bilgi soruları ve sohbet kuralları eklenince model arıza
+# tablosunun dışına çıkmayı bıraktı (18. sayfadaki deneme 12'de 11'den 1'e düştü), bu yüzden
+# onlar conversation.py ve info.py içinde ayrı isteklerdir.
 SYSTEM_PROMPT = f"""\
 Fabrikadaki bakım teknisyenine yardım ediyorsun. Tek bilgi kaynağın sana verilen kılavuz \
 sayfalarıdır. Kendi bilgini ekleme.
@@ -162,17 +170,20 @@ class PastFix:
 
 @dataclass
 class Answer:
+    # Bilgi sorusunun cevabı veya sorulan işin adımları
+    info: list[Step] = field(default_factory=list)
+    incomplete: bool = False  # info adımlarından biri elendi
     safety: list[Step] = field(default_factory=list)
     past_fixes: list[PastFix] = field(default_factory=list)
     warnings: list[PastFix] = field(default_factory=list)
     unsolved_count: int = 0
     checks: list[Step] = field(default_factory=list)
     nearest: list[Step] = field(default_factory=list)
-    dropped: list[DraftStep] = field(default_factory=list)
+    dropped: list[BaseModel] = field(default_factory=list)
 
     @property
     def found(self) -> bool:
-        return bool(self.checks or self.past_fixes)
+        return bool(self.checks or self.past_fixes or self.info)
 
 
 class NoAnswerError(Exception):
@@ -223,7 +234,16 @@ def without_repeats(checks: list[Step], worked: list[Step]) -> list[Step]:
     ]
 
 
-def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> Answer:
+def add_general_safety(answer: Answer) -> None:
+    answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))
+
+
+def verify(
+    draft: Draft,
+    pages: list[Page],
+    history: Sequence[PastFix] = (),
+    tried: Sequence[Step] = (),
+) -> Answer:
     """Kaynağı doğrulanamayan adımı eler.
 
     Kayıtlarda modelden yalnızca numara alınır, gösterilen metin veritabanından gelir. Güvenlik
@@ -252,9 +272,10 @@ def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> 
     if answer.checks:
         answer.nearest.clear()
         answer.checks = without_repeats(answer.checks, [fix.step for fix in answer.past_fixes])
+        answer.checks = without_repeats(answer.checks, list(tried))
 
     if answer.found or answer.warnings:
-        answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))
+        add_general_safety(answer)
     return answer
 
 
@@ -285,7 +306,12 @@ def same_words(question: str, history: Sequence[PastFix]) -> list[int]:
     ]
 
 
-def build_input(pages: list[Page], question: str, history: Sequence[PastFix] = ()) -> str:
+def build_input(
+    pages: list[Page],
+    question: str,
+    history: Sequence[PastFix] = (),
+    tried: Sequence[Step] = (),
+) -> str:
     """Kılavuz başta, soru sondadır: değişmeyen baş kısım önbellekten ucuza okunur.
 
     Aynı kelimelerle yazılmış kayıtlar modele gösterilmez. Model onları görünce farklı
@@ -297,7 +323,14 @@ def build_input(pages: list[Page], question: str, history: Sequence[PastFix] = (
         for number, fix in enumerate(history, start=1)
         if number not in known
     )
-    parts = [manual_text(pages), records, section_list(pages), f"Teknisyenin sorusu: {question}"]
+    failed = "\n".join(f"- {step.text}" for step in tried)
+    parts = [
+        manual_text(pages),
+        records,
+        section_list(pages),
+        failed and f"Şunlar denendi ama işe yaramadı, yeniden check olarak yazma:\n{failed}",
+        f"Teknisyenin sorusu: {question}",
+    ]
     return "\n\n".join(part for part in parts if part)
 
 
@@ -318,7 +351,15 @@ def send(client, **request):
             time.sleep(pause)
 
 
-def generate(client, model: str, prompt: str, text: str, schema: type[BaseModel], timeout=60.0):
+def generate(
+    client,
+    model: str,
+    prompt: str,
+    text: str,
+    schema: type[BaseModel],
+    timeout=60.0,
+    thinking=THINKING_LEVEL,
+):
     """Modelin denetlenmemiş cevabını ve kullanım bilgisini döndürür."""
     interaction = send(
         client,
@@ -330,7 +371,7 @@ def generate(client, model: str, prompt: str, text: str, schema: type[BaseModel]
             "mime_type": "application/json",
             "schema": schema.model_json_schema(),
         },
-        generation_config={"thinking_level": THINKING_LEVEL},
+        generation_config={"thinking_level": thinking},
         store=False,
         timeout=timeout,
     )
@@ -343,10 +384,21 @@ def generate(client, model: str, prompt: str, text: str, schema: type[BaseModel]
     return draft, interaction.usage
 
 
-def ask(client, model: str, pages: list[Page], question: str, history: Sequence[PastFix] = ()):
-    """Denetlenmiş cevabı ve kullanım bilgisini döndürür."""
-    draft, usage = generate(
-        client, model, SYSTEM_PROMPT, build_input(pages, question, history), Draft
-    )
+def ask(
+    client,
+    model: str,
+    pages: list[Page],
+    question: str,
+    history: Sequence[PastFix] = (),
+    tried: Sequence[Step] = (),
+):
+    """Arıza sorusunun denetlenmiş cevabını ve kullanım bilgisini döndürür.
+
+    tried: bu konuşmada denenmiş ama işe yaramamış adımlar, yeniden önerilmez.
+    """
+    failed = {step.text for step in tried}
+    history = [fix for fix in history if not fix.step or fix.step.text not in failed]
+    text = build_input(pages, question, history, tried)
+    draft, usage = generate(client, model, SYSTEM_PROMPT, text, Draft)
     draft.same_fault += same_words(question, history)
-    return verify(draft, pages, history), usage
+    return verify(draft, pages, history, tried), usage

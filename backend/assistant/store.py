@@ -25,6 +25,8 @@ create table if not exists records (
 );
 -- ustanın kendi yazdığı adımın kılavuzla karşılaştırması, boşsa henüz yapılmadı
 alter table records add column if not exists review jsonb;
+-- aynı konuşmadaki önceki soru
+alter table questions add column if not exists previous_id uuid references questions (id);
 """
 
 # Kayıtların hepsi modele verilir. Bu sayı aşılınca önce benzer kayıtları seçen bir arama
@@ -44,18 +46,32 @@ class Store:
     def close(self) -> None:
         self.pool.close()
 
-    def add_question(self, machine_id: str, text: str, answer: dict) -> UUID:
+    def add_question(
+        self, machine_id: str, text: str, answer: dict, previous_id: UUID | None = None
+    ) -> UUID:
         with self.pool.connection() as db:
             row = db.execute(
-                "insert into questions (machine_id, text, found, answer)"
-                " values (%s, %s, %s, %s) returning id",
-                (machine_id, text, answer["found"], Jsonb(answer)),
+                "insert into questions (machine_id, text, found, answer, previous_id)"
+                " values (%s, %s, %s, %s, %s) returning id",
+                (machine_id, text, answer["found"], Jsonb(answer), previous_id),
             ).fetchone()
         return row["id"]
 
     def get_question(self, question_id: UUID) -> dict | None:
         with self.pool.connection() as db:
             return db.execute("select * from questions where id = %s", (question_id,)).fetchone()
+
+    def conversation(self, machine_id: str, last_id: UUID, limit: int = 4) -> list[dict]:
+        """Bir soruyla biten konuşmanın son soruları, en eskisi başta."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "with recursive turns as ("
+                " select q.*, 1 as age from questions q where id = %s and machine_id = %s"
+                " union all select q.*, age + 1 from questions q"
+                " join turns on q.id = turns.previous_id where age < %s"
+                ") select text, answer from turns order by age desc",
+                (last_id, machine_id, limit),
+            ).fetchall()
 
     def open_questions(self, machine_id: str) -> list[dict]:
         """Ustaya sorulacaklar: cevabı bulunamamış ve henüz çözümü yazılmamış sorular.

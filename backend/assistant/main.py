@@ -16,8 +16,10 @@ from fastapi.staticfiles import StaticFiles
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
-from .answer import PastFix, Review, Source, Step, ask, create_client
+from .answer import Answer, PastFix, Review, Source, Step, ask, create_client
 from .auth import log_in, require_login
+from .conversation import Turn, understand
+from .info import explain
 from .manual import load_pages, render_page
 from .review import review_step
 from .store import Store
@@ -50,6 +52,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max
 
 class Question(BaseModel):
     text: Text
+    previous_id: UUID | None = None  # Aynı konuşmadaki önceki soru
 
 
 class NewRecord(BaseModel):
@@ -98,8 +101,11 @@ class PastFixOut(StepOut, ReviewOut):
 
 
 class AnswerOut(BaseModel):
-    question_id: UUID | None = None
+    question_id: UUID | None = None  # Soru sormayan mesajda boştur
+    intent: Literal["fault", "job", "info", "other"]
     found: bool
+    info: list[StepOut]
+    incomplete: bool  # info adımlarından biri kılavuzda doğrulanamadı
     safety: list[StepOut]
     past_fixes: list[PastFixOut]
     warnings: list[PastFixOut]
@@ -193,6 +199,11 @@ def past_fixes(machine_id: str) -> list[PastFix]:
     ]
 
 
+def load_turn(row: dict) -> Turn:
+    parts = [row["answer"].get(name, []) for name in ("info", "past_fixes", "checks")]
+    return Turn(row["text"], tuple(load_step(step) for part in parts for step in part))
+
+
 @api.get("/machines/{machine_id}")
 def read_machine(machine: Annotated[Machine, Depends(get_machine)]) -> Machine:
     return machine
@@ -210,9 +221,22 @@ def ask_question(
     client: Annotated[genai.Client, Depends(get_client)],
     background: BackgroundTasks,
 ) -> AnswerOut:
-    history = past_fixes(machine.id)
+    turns = []
+    if question.previous_id:
+        turns = list(map(load_turn, app.state.store.conversation(machine.id, question.previous_id)))
+        if not turns:
+            raise HTTPException(404, "Konuşma bulunamadı. Yeni sohbet başlat.")
+    pages = app.state.pages
     try:
-        answer, _ = ask(client, MODEL, app.state.pages, question.text, history)
+        message = understand(client, MODEL, question.text, turns)
+        if message.intent == "other":
+            answer = Answer()
+        elif message.intent == "fault":
+            history = past_fixes(machine.id)
+            answer, _ = ask(client, MODEL, pages, message.question, history, message.tried)
+        else:
+            is_job = message.intent == "job"
+            answer = explain(client, MODEL, pages, message.question, is_job, machine.model)
     except Exception as error:
         # Hata "bulamadım" gibi görünmemeli, teknisyen tekrar deneyebilmeli.
         logger.exception("Gemini cevap vermedi")
@@ -224,7 +248,10 @@ def ask_question(
         if fix.relation == "unchecked":
             background.add_task(compare_later, client, fix)
     result = AnswerOut(
+        intent=message.intent,
         found=answer.found,
+        info=[step_out(step) for step in answer.info],
+        incomplete=answer.incomplete,
         # Yapılacak iş yoksa güvenlik adımı da gösterilmez.
         safety=[step_out(step) for step in answer.safety]
         if answer.found or answer.warnings
@@ -235,8 +262,12 @@ def ask_question(
         checks=[step_out(step) for step in answer.checks],
         nearest=[step_out(step) for step in answer.nearest],
     )
+    if message.intent == "other":
+        return result  # "Merhaba" ustaya sorulacak bir soru değildir
     saved = result.model_dump(mode="json", exclude={"question_id"})
-    result.question_id = app.state.store.add_question(machine.id, question.text, saved)
+    result.question_id = app.state.store.add_question(
+        machine.id, message.question, saved, question.previous_id
+    )
     return result
 
 
