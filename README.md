@@ -6,8 +6,8 @@ sorulunca bu kayıt da kaynak olarak çıkar.
 
 Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
 İşe yarayan adım tek dokunuşla kaydediliyor ve aynı arıza tekrar sorulunca usta kaydı olarak
-çıkıyor. Kayıtla kılavuz arasındaki çelişki henüz denetlenmiyor, QR kod henüz yok, cevaplar gerçek modelle henüz ölçülmedi.
-Kararlar, kurallar ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
+çıkıyor. Kayıtla kılavuz arasındaki çelişki henüz denetlenmiyor, QR kod henüz yok. Kararlar,
+kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma
 

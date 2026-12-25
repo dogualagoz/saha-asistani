@@ -15,7 +15,8 @@ yüz yüze ve gerçek telefonla gösterilecek.
 3. Kaynağı olmayan adımı kod eler. Modelin verdiği alıntı söylediği sayfada harfi harfine
    geçmiyorsa kaynak sayılmaz. Bu iş modele bırakılmaz.
 4. "Genel bilgi" yalnızca önceden yazılmış, bir insanın onayladığı güvenlik kartlarıdır.
-5. Güvenlik adımı her zaman en başta gelir. Sırayı kod belirler.
+5. Güvenlik adımı her zaman en başta gelir. Sırayı kod belirler. Kontrollerde de önce sökmeden
+   yapılanlar, en son parça değişimi gelir.
 6. Kayıt tek dokunuşla biter, yarım kayıt da kabul edilir, not isteğe bağlıdır.
 7. Gerçek fabrika verisi yok. Örnek kayıtlar ekranda "örnek veri" diye işaretlenir.
 
@@ -74,8 +75,24 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
   Türkçe arıza cümlesinde en yakın cümle, MiniLM'de %69, e5-small'da %51 oranında aynı arızaydı.
   "Isınmıyor" ile "çok ısınıyor" karışıyor. Kayıt 50'yi geçince ön eleme için yeniden bakılır.
 
-**Açık karar:** hangi Gemini modeli. Adaylar `gemini-3.5-flash-lite` (ucuz) ve `gemini-helium`
-(daha yetenekli), karar ekransız denemeden sonra. Claude API kullanılmayacak.
+**Model kararı (25 Aralık 2026):** `gemini-3.5-flash-lite`, düşünme düzeyi `medium`. Claude API
+kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüldü:
+
+| | flash-lite, `low` | flash-lite, `medium` | helium, `low` |
+|---|---|---|---|
+| Süre | çoğunlukla 1-5 sn | ortanca 9 sn, en uzun 23 sn | 5-116 sn, sık sık 60 sn'yi aştı |
+| Soru başı, ücretli katmanda | $0,001-0,005 | yaklaşık $0,008 | yaklaşık $0,02-0,03 |
+| Cevap | arıza tablosunun dışına çıkmıyor | güvenlik ve sıra doğru | en ayrıntılısı |
+
+- `helium` düzeltilmiş istemle tam ölçülemedi: ücretsiz katmanda günde 20 istek hakkı var.
+- Ücretsiz katmanda `flash-lite` dakikada 15 istekle sınırlı.
+- Uydurma alıntı yalnızca `low` düzeyinde geldi (iki kez), kod ikisini de eledi. İki düzeyde de
+  model birer kez enerji kesme kuralını yanlış sayfayla verdi. Bir güvenlik adımı elenirse yerine
+  "genel bilgi" kartı en başa konur.
+- Farklı kelimelerle sorulan aynı arıza usta kaydını buldu, ısınma sorusuna karışmadı. Yalnızca
+  birer kez denendi.
+- **Bilinen eksik:** "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir deneme (10 dakikada
+  en çok 800 lb) altı denemenin ikisinde gelmedi.
 
 ## Yapım sırası ve commit planı
 
@@ -89,8 +106,9 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 **2. Ekransız deneme**
 - [x] `feat(backend): modelleri aynı sorularla karşılaştıran deneme`
 - [x] `feat(backend): Gemini'ye geç, alıntıları kodla doğrula`
-- [ ] `fix(backend): deneme sonucuna göre istemi düzelt` (gerekirse)
-- [ ] `docs: model kararı ve ölçüm sonuçları`
+- [x] `fix(backend): Gemini meşgulse 30 saniye beklemeden yeniden dene`
+- [x] `fix(backend): deneme sonucuna göre istemi düzelt`
+- [x] `docs: model kararı ve ölçüm sonuçları`
 
 **3. Soru ve kontrol listesi ekranı**
 - [x] `feat(api): soru uç noktası ve işaretli kılavuz sayfası`
