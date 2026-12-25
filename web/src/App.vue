@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import AnswerView from './AnswerView.vue'
+import LoginForm from './LoginForm.vue'
 import ManualSheet from './ManualSheet.vue'
 import OpenQuestions from './OpenQuestions.vue'
 import QrLabel from './QrLabel.vue'
@@ -8,6 +9,7 @@ import {
   askQuestion,
   fetchMachine,
   fetchOpenQuestions,
+  LoginRequired,
   type Answer,
   type Citation,
   type Machine,
@@ -19,6 +21,7 @@ const EXAMPLES = ['Basınç yavaş düşüyor', 'Pompalıyorum, basınç oluşmu
 
 const machine = ref<Machine>()
 const machineError = ref('')
+const locked = ref(false)
 const question = ref('')
 const asked = ref('')
 const answer = ref<Answer>()
@@ -28,16 +31,20 @@ const openCount = ref(0)
 const openCitation = ref<Citation>()
 const result = ref<HTMLElement>()
 
-onMounted(async () => {
+onMounted(openMachine)
+
+async function openMachine() {
   if (!machineId) return
+  locked.value = false
   try {
     machine.value = await fetchMachine(machineId)
     document.title = `${machine.value.name} · Saha Asistanı`
     await countOpenQuestions()
   } catch (reason) {
-    machineError.value = (reason as Error).message
+    if (reason instanceof LoginRequired) locked.value = true
+    else machineError.value = (reason as Error).message
   }
-})
+}
 
 async function countOpenQuestions() {
   // Liste sorulamazsa soru sormak yine çalışmalı.
@@ -92,6 +99,8 @@ function startOver() {
       <a class="button" href="/m/pres-3">Örnek makineyi aç</a>
       <a class="button button--quiet" href="/m/pres-3/qr">QR etiketini yazdır</a>
     </section>
+
+    <LoginForm v-else-if="locked" @done="openMachine" />
 
     <p v-else-if="machineError" class="error" role="alert">{{ machineError }}</p>
 

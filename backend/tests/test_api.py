@@ -7,7 +7,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from assistant.main import MANUAL_PATH, app, get_client
+from assistant import auth
+from assistant.main import MANUAL_PATH, api as api_router, app, get_client
 
 pytestmark = pytest.mark.skipif(
     not MANUAL_PATH.exists(), reason="Kılavuz PDF'i indirilmemiş, README'ye bak"
@@ -50,7 +51,10 @@ def database():
 @pytest.fixture
 def api(database, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database)
+    monkeypatch.setenv("APP_PASSWORD", "deneme")
+    monkeypatch.setattr(auth, "time", SimpleNamespace(sleep=lambda seconds: None))
     with TestClient(app) as client:
+        assert client.post("/api/login", json={"password": " deneme "}).status_code == 204
         yield client
     app.dependency_overrides.clear()
 
@@ -80,6 +84,29 @@ def test_invented_step_never_reaches_the_phone(api):
 
 def test_model_failure_is_not_reported_as_not_found(api):
     assert ask(api, FakeGemini(error=TimeoutError())).status_code == 502
+
+
+def test_nothing_is_readable_without_the_password(api):
+    api.cookies.clear()
+    ids = {"machine_id": "pres-3", "question_id": uuid4(), "record_id": uuid4(), "number": 16}
+    for route in api_router.routes:
+        for method in route.methods:
+            response = api.request(method, route.path.format(**ids), json={"text": "Soru"})
+            assert response.status_code == 401, route.path
+
+    assert api.post("/api/login", json={"password": "yanlış"}).status_code == 401
+    assert api.get("/api/machines/pres-3").status_code == 401
+    api.cookies.set(auth.COOKIE, "uydurma")
+    assert api.get("/api/machines/pres-3").status_code == 401
+
+
+def test_changed_or_missing_password_closes_open_sessions(api, monkeypatch):
+    assert api.get("/api/machines/pres-3").status_code == 200
+    monkeypatch.setenv("APP_PASSWORD", "yeni")
+    assert api.get("/api/machines/pres-3").status_code == 401
+    monkeypatch.delenv("APP_PASSWORD")
+    assert api.get("/api/machines/pres-3").status_code == 503
+    assert api.post("/api/login", json={"password": ""}).status_code == 503
 
 
 def test_unknown_machine(api):

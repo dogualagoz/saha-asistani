@@ -68,6 +68,8 @@ export interface Citation {
   quotes: string[]
 }
 
+export class LoginRequired extends Error {}
+
 const OFFLINE = 'Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -79,7 +81,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const body = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
-    throw new Error(typeof body?.detail === 'string' ? body.detail : OFFLINE)
+    const Reason = response.status === 401 ? LoginRequired : Error
+    throw new Reason(typeof body?.detail === 'string' ? body.detail : OFFLINE)
   }
   return body as T
 }
@@ -96,6 +99,8 @@ const send = <T>(method: string, path: string, body?: object) =>
     headers: { 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
   })
+
+export const logIn = (password: string) => send<null>('POST', '/api/login', { password })
 
 export const askQuestion = (machineId: string, text: string) =>
   send<Answer>('POST', `/api/machines/${encodeURIComponent(machineId)}/questions`, { text })

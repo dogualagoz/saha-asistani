@@ -10,11 +10,12 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
 from .answer import PastFix, Review, Source, Step, ask, create_client
+from .auth import log_in, require_login
 from .manual import load_pages, render_page
 from .review import review_step
 from .store import Store
@@ -120,6 +121,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Saha Asistanı", lifespan=lifespan)
+api = APIRouter(prefix="/api", dependencies=[Depends(require_login)])
 
 
 @lru_cache
@@ -188,17 +190,17 @@ def past_fixes(machine_id: str) -> list[PastFix]:
     ]
 
 
-@app.get("/api/machines/{machine_id}")
+@api.get("/machines/{machine_id}")
 def read_machine(machine: Annotated[Machine, Depends(get_machine)]) -> Machine:
     return machine
 
 
-@app.get("/api/machines/{machine_id}/open-questions")
+@api.get("/machines/{machine_id}/open-questions")
 def open_questions(machine: Annotated[Machine, Depends(get_machine)]) -> list[OpenQuestion]:
     return app.state.store.open_questions(machine.id)
 
 
-@app.post("/api/machines/{machine_id}/questions")
+@api.post("/machines/{machine_id}/questions")
 def ask_question(
     question: Question,
     machine: Annotated[Machine, Depends(get_machine)],
@@ -241,7 +243,7 @@ def shown_step(steps: list[dict], index: int) -> dict:
     return steps[index]
 
 
-@app.post("/api/questions/{question_id}/records", status_code=201)
+@api.post("/questions/{question_id}/records", status_code=201)
 def add_record(question_id: UUID, record: NewRecord) -> RecordOut:
     question = app.state.store.get_question(question_id)
     if question is None:
@@ -257,7 +259,7 @@ def add_record(question_id: UUID, record: NewRecord) -> RecordOut:
     return RecordOut(id=app.state.store.add_record(question_id, step, fix_id))
 
 
-@app.post("/api/records/{record_id}/review")
+@api.post("/records/{record_id}/review")
 def review_record(
     record_id: UUID, client: Annotated[genai.Client, Depends(get_client)]
 ) -> ReviewOut:
@@ -278,21 +280,25 @@ def review_record(
     return ReviewOut(relation=review.relation, manual=review.manual and step_out(review.manual))
 
 
-@app.put("/api/records/{record_id}/note", status_code=204)
+@api.put("/records/{record_id}/note", status_code=204)
 def set_note(record_id: UUID, note: Note) -> None:
     if not app.state.store.set_note(record_id, note.text or None):
         raise HTTPException(404, "Kayıt bulunamadı.")
 
 
-@app.delete("/api/records/{record_id}", status_code=204)
+@api.delete("/records/{record_id}", status_code=204)
 def undo_record(record_id: UUID) -> None:
     if not app.state.store.delete_record(record_id):
         raise HTTPException(404, "Kayıt bulunamadı.")
 
 
-@app.get("/api/manual/pages/{number}")
+@api.get("/manual/pages/{number}")
 def read_manual_page(number: int, quote: Annotated[list[str], Query()] = []) -> Response:
     if number not in {page.number for page in app.state.pages}:
         raise HTTPException(404, "Kılavuzda böyle bir sayfa yok.")
     image = render_page(MANUAL_PATH, number, quote)
     return Response(image, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+app.post("/api/login", status_code=204)(log_in)
+app.include_router(api)
