@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+.env
+.env.*
+.DS_Store
+
+# Telifli kılavuzlar repoya girmez, README indirme adresini verir
+belgeler/*.pdf
