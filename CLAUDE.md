@@ -90,9 +90,9 @@ kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüld�
 
 - `helium` düzeltilmiş istemle tam ölçülemedi: ücretsiz katmanda günde 20 istek hakkı var.
 - Ücretsiz katmanda `flash-lite` dakikada 15 istekle sınırlı.
-- Uydurma alıntı yalnızca `low` düzeyinde geldi (iki kez), kod ikisini de eledi. İki düzeyde de
-  model birer kez enerji kesme kuralını yanlış sayfayla verdi. Bir güvenlik adımı elenirse yerine
-  "genel bilgi" kartı en başa konur.
+- Uydurma alıntı yalnızca `low` düzeyinde geldi (iki kez), kod ikisini de eledi.
+- Model enerji kesme kuralını iki kez yanlış sayfayla verdi, bir kez hiç yazmadı. Bu yüzden o kart
+  modele bırakılmaz, kod her cevabın başına koyar.
 - Farklı kelimelerle sorulan aynı arıza usta kaydını buldu, ısınma sorusuna karışmadı. Yalnızca
   birer kez denendi.
 - **Bilinen eksik:** "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir deneme (10 dakikada

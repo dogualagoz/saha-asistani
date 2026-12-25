@@ -27,9 +27,9 @@ Fabrikadaki bakım teknisyenine yardım ediyorsun. Tek bilgi kaynağın sana ver
 sayfalarıdır. Kendi bilgini ekleme.
 
 Cevabı adımlara böl. Her adımın türü şunlardan biridir:
-safety: Teknisyeni yaralanmaktan koruyan adım. Arızayı gideren adım safety olamaz. \
-Kılavuzda bakımdan önce enerjiyi kesme kuralı varsa ilk safety odur. Yazdığın check'lerden \
-biri için kılavuzda WARNING varsa ikinci safety o uyarıdır.
+safety: Yazdığın check'lerden biri için kılavuzda WARNING varsa o uyarı. Arızayı gideren \
+adım safety olamaz. Enerjiyi kesme ve kilitleme kuralını yazma, sistem onu her cevabın \
+başında kendisi gösterir.
 check: Arızayı bulmak veya gidermek için yapılacak adım.
 nearest: Kılavuzda cevap olmadığında, soruya en yakın bölümün konusu. Örnek: "Kılavuz \
 yağın rengini anlatmıyor, yalnızca yağın nasıl doldurulacağını anlatıyor."
@@ -104,7 +104,7 @@ class Source:
     quote: str = ""
 
 
-# Kılavuzdan güvenlik adımı çıkmazsa veya biri elenirse gösterilir. Metni bir insan onaylamalıdır.
+# Her cevabın başında gösterilir, model yazmayı unutabildiği için ona bırakılmaz. Metni bir insan onaylamalıdır.
 GENERAL_SAFETY_TEXT = "Enerjiyi kes ve kilitle. Basıncın sıfır olduğunu göstergeden gör."
 GENERAL_SAFETY_SOURCE = Source(label="genel bilgi")
 
@@ -185,10 +185,7 @@ def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> 
     """
     answer = Answer()
     groups = {"safety": answer.safety, "check": answer.checks, "nearest": answer.nearest}
-    # Güvenlik adımları modelin verdiği sırada kalır: enerjiyi kesmek en baştadır.
-    for step in sorted(
-        draft.steps, key=lambda s: WORK_ORDER.index(s.work) if s.kind == "check" else 0
-    ):
+    for step in sorted(draft.steps, key=lambda step: WORK_ORDER.index(step.work)):
         if sourced := sourced_step(step.text, step.sources, pages):
             groups[step.kind].append(sourced)
         else:
@@ -206,8 +203,7 @@ def verify(draft: Draft, pages: list[Page], history: Sequence[PastFix] = ()) -> 
             answer.past_fixes.append(fix)
     answer.past_fixes.sort(key=lambda fix: fix.count, reverse=True)
 
-    safety_dropped = any(step.kind == "safety" for step in answer.dropped)
-    if (answer.found or answer.warnings) and (not answer.safety or safety_dropped):
+    if answer.found or answer.warnings:
         answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))
     return answer
 

@@ -209,6 +209,7 @@ def ask_question(
             background.add_task(compare_later, client, fix)
     result = AnswerOut(
         found=answer.found,
+        # Yapılacak iş yoksa güvenlik adımı da gösterilmez.
         safety=[step_out(step) for step in answer.safety]
         if answer.found or answer.warnings
         else [],
