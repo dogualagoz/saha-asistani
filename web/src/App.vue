@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import AnswerView from './AnswerView.vue'
 import { askQuestion, fetchMachine, type Answer, type Machine } from './api'
 
 // QR kod /m/<makine> adresini açar.
@@ -103,6 +104,7 @@ function startOver() {
         <p class="error" role="alert">{{ error }}</p>
         <button class="button button--primary" @click="ask(asked)">Tekrar sor</button>
       </template>
+      <AnswerView v-else-if="answer" :answer="answer" />
 
       <button v-if="!loading" class="button" @click="startOver">Yeni soru</button>
     </section>

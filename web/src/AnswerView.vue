@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import StepSources from './StepSources.vue'
+import type { Answer, Citation } from './api'
+
+defineProps<{ answer: Answer }>()
+defineEmits<{ open: [citation: Citation] }>()
+</script>
+
+<template>
+  <template v-if="answer.found">
+    <section class="safety" aria-labelledby="safety">
+      <h3 id="safety">Önce güvenlik</h3>
+      <ul>
+        <li v-for="step in answer.safety" :key="step.text">
+          <p>{{ step.text }}</p>
+          <StepSources :step="step" @open="$emit('open', $event)" />
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="checks">
+      <h3 id="checks">Sonra sırayla kontrol et</h3>
+      <ol>
+        <li v-for="(step, index) in answer.checks" :key="step.text">
+          <span class="number" aria-hidden="true">{{ index + 1 }}</span>
+          <div>
+            <p>{{ step.text }}</p>
+            <StepSources :step="step" @open="$emit('open', $event)" />
+          </div>
+        </li>
+      </ol>
+    </section>
+  </template>
+
+  <section v-else class="missing">
+    <h3>Bulamadım</h3>
+    <p>Bu sorunun cevabı kılavuzda yok. Tahmin yürütmüyorum, ustana danış.</p>
+    <template v-if="answer.nearest.length">
+      <h4>Kılavuzdaki en yakın bölüm</h4>
+      <div v-for="step in answer.nearest" :key="step.text">
+        <p>{{ step.text }}</p>
+        <StepSources :step="step" @open="$emit('open', $event)" />
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+h3 {
+  margin: 0 0 0.75rem;
+  font: 700 1.5rem/1.1 var(--display);
+}
+
+h4 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+ul,
+ol {
+  display: grid;
+  list-style: none;
+}
+
+.safety {
+  padding: 1rem;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: var(--warning);
+}
+
+.safety ul {
+  gap: 1rem;
+}
+
+.safety p {
+  font-weight: 600;
+}
+
+ol {
+  gap: 0.625rem;
+}
+
+ol li {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--sheet);
+}
+
+.number {
+  font: 700 1.75rem/0.95 var(--display);
+  color: var(--paint);
+}
+
+.missing {
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--sheet);
+}
+</style>

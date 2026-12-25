@@ -86,7 +86,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 **3. Soru ve kontrol listesi ekranı**
 - [x] `feat(api): soru uç noktası ve işaretli kılavuz sayfası`
 - [x] `feat(web): makine sayfası ve soru alanı`
-- [ ] `feat(web): kaynaklı kontrol listesi`
+- [x] `feat(web): kaynaklı kontrol listesi`
 - [ ] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
 
 **4. Kayıt, tekrar sorma, çelişki uyarısı**
@@ -129,4 +129,5 @@ Commit kuralları:
 
 - Kurulum: `npm install`
 - Geliştirme: `npm run dev`, sonra `http://localhost:5173/m/pres-3`
+- Testler: `npm test`
 - Derleme ve tip denetimi: `npm run build`
