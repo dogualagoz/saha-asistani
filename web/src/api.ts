@@ -16,16 +16,24 @@ export interface Step {
   sources: Source[]
 }
 
+/** Bu makinede daha önce işe yaramış adım. */
+export interface PastFix extends Step {
+  id: string
+  count: number
+}
+
 export interface Answer {
   question_id: string
   found: boolean
   safety: Step[]
+  past_fixes: PastFix[]
+  unsolved_count: number
   checks: Step[]
   nearest: Step[]
 }
 
 /** İşe yarayan adım. Boş bırakılırsa yarım kayıttır. */
-export type NewRecord = { check_index?: number; own_step?: string }
+export type NewRecord = { check_index?: number; past_fix_index?: number; own_step?: string }
 
 /** Aynı kılavuz sayfasına dayanan alıntılar tek düğmede toplanır. */
 export interface Citation {

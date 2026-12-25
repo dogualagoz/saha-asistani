@@ -65,7 +65,14 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 - İstekler `store=False` ile gider, konuşma Google'da saklanmaz.
 - Ücretsiz katmanda Google içeriği ürünlerini geliştirmek için kullanır. Gerçek fabrika verisi
   yalnızca ücretli katmanla gönderilir.
-- Belge arama sistemi yok, kılavuzun tamamı modele verilir.
+- Yöntem: hazır model + RAG. Fine-tuning, yüzlerce onaylı kayıt birikince düşünülür. Sıfırdan
+  model eğitilmez. Açık model, gerçek fabrika verisinden önce aynı sorularla denenir.
+- Kılavuz tek isteğe sığdığı için tamamı verilir. Makinenin son 50 çözümünün arıza cümleleri
+  veritabanından çekilip aynı isteğe eklenir. Model yalnızca aynı arızayı anlatanların
+  numarasını seçer, ekrandaki metin veritabanından gelir.
+- Kayıtları küçük bir dil modeliyle eşleştirmek denendi, tek başına yetmedi. Kendi yazdığımız 35
+  Türkçe arıza cümlesinde en yakın cümle, MiniLM'de %69, e5-small'da %51 oranında aynı arızaydı.
+  "Isınmıyor" ile "çok ısınıyor" karışıyor. Kayıt 50'yi geçince ön eleme için yeniden bakılır.
 
 **Açık karar:** hangi Gemini modeli. Adaylar `gemini-3.5-flash-lite` (ucuz) ve `gemini-helium`
 (daha yetenekli), karar ekransız denemeden sonra. Claude API kullanılmayacak.
@@ -94,7 +101,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 **4. Kayıt, tekrar sorma, çelişki uyarısı**
 - [x] `feat(api): kayıtları PostgreSQL'de sakla`
 - [x] `feat(web): tek dokunuşla kayıt ve geri al`
-- [ ] `feat(backend): usta kaydını kaynak olarak göster`
+- [x] `feat: usta kaydını kaynak olarak göster`
 - [ ] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`
 - [ ] `feat(web): çelişki uyarısı`
 - [ ] `feat: cevapsız soruyu ustaya sorulacaklara ekle`

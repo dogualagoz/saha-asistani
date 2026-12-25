@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from google import genai
 from pydantic import BaseModel, StringConstraints, model_validator
 
-from .answer import Step, ask
+from .answer import PastFix, Source, Step, ask
 from .manual import load_pages, render_page
 from .store import Store
 
@@ -46,14 +46,15 @@ class Question(BaseModel):
 
 
 class NewRecord(BaseModel):
-    """İşe yarayan adım. İkisi de boşsa yarım kayıttır, o da kabul edilir."""
+    """İşe yarayan adım. Hepsi boşsa yarım kayıttır, o da kabul edilir."""
 
     check_index: int | None = None
+    past_fix_index: int | None = None
     own_step: Text | None = None
 
     @model_validator(mode="after")
     def only_one_step(self):
-        if self.check_index is not None and self.own_step is not None:
+        if sum(value is not None for value in self.__dict__.values()) > 1:
             raise ValueError("Kayıtta tek adım olur.")
         return self
 
@@ -77,10 +78,17 @@ class StepOut(BaseModel):
     sources: list[SourceOut]
 
 
+class PastFixOut(StepOut):
+    id: UUID
+    count: int
+
+
 class AnswerOut(BaseModel):
     question_id: UUID | None = None
     found: bool
     safety: list[StepOut]
+    past_fixes: list[PastFixOut]
+    unsolved_count: int
     checks: list[StepOut]
     nearest: list[StepOut]
 
@@ -110,13 +118,23 @@ def get_machine(machine_id: str) -> Machine:
     return MACHINES[machine_id]
 
 
-def steps_out(steps: list[Step]) -> list[StepOut]:
+def step_out(step: Step) -> StepOut:
+    return StepOut(
+        text=step.text,
+        sources=[SourceOut(label=s.label, page=s.page, quote=s.quote) for s in step.sources],
+    )
+
+
+def past_fixes(machine_id: str) -> list[PastFix]:
     return [
-        StepOut(
-            text=step.text,
-            sources=[SourceOut(label=s.label, page=s.page, quote=s.quote) for s in step.sources],
+        PastFix(
+            id=row["id"],
+            faults=tuple(row["faults"]),
+            step=row["step"]
+            and Step(row["step"]["text"], tuple(Source(**s) for s in row["step"]["sources"])),
+            count=row["count"],
         )
-        for step in steps
+        for row in app.state.store.past_fixes(machine_id)
     ]
 
 
@@ -132,8 +150,9 @@ def ask_question(
     client: Annotated[genai.Client, Depends(get_client)],
 ) -> AnswerOut:
     model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    history = past_fixes(machine.id)
     try:
-        answer, _ = ask(client, model, app.state.pages, question.text)
+        answer, _ = ask(client, model, app.state.pages, question.text, history)
     except Exception as error:
         # Hata "bulamadım" gibi görünmemeli, teknisyen tekrar deneyebilmeli.
         logger.exception("Gemini cevap vermedi")
@@ -143,13 +162,24 @@ def ask_question(
         logger.warning("Kaynağı doğrulanamayan adım elendi: %s", step)
     result = AnswerOut(
         found=answer.found,
-        safety=steps_out(answer.safety) if answer.found else [],
-        checks=steps_out(answer.checks),
-        nearest=[] if answer.found else steps_out(answer.nearest),
+        safety=[step_out(step) for step in answer.safety] if answer.found else [],
+        past_fixes=[
+            PastFixOut(id=fix.id, count=fix.count, **step_out(fix.step).model_dump())
+            for fix in answer.past_fixes
+        ],
+        unsolved_count=answer.unsolved_count,
+        checks=[step_out(step) for step in answer.checks],
+        nearest=[] if answer.checks else [step_out(step) for step in answer.nearest],
     )
-    saved = result.model_dump(exclude={"question_id"})
+    saved = result.model_dump(mode="json", exclude={"question_id"})
     result.question_id = app.state.store.add_question(machine.id, question.text, saved)
     return result
+
+
+def shown_step(steps: list[dict], index: int) -> dict:
+    if not 0 <= index < len(steps):
+        raise HTTPException(422, "Bu adım listede yok.")
+    return steps[index]
 
 
 @app.post("/api/questions/{question_id}/records", status_code=201)
@@ -157,12 +187,15 @@ def add_record(question_id: UUID, record: NewRecord) -> RecordOut:
     question = app.state.store.get_question(question_id)
     if question is None:
         raise HTTPException(404, "Kaydın ait olduğu soru bulunamadı.")
-    checks = question["answer"]["checks"]
-    if record.check_index is not None and not 0 <= record.check_index < len(checks):
-        raise HTTPException(422, "Bu adım listede yok.")
-    return RecordOut(
-        id=app.state.store.add_record(question_id, record.check_index, record.own_step)
-    )
+    step, fix_id = None, None
+    if record.check_index is not None:
+        step = shown_step(question["answer"]["checks"], record.check_index)
+    elif record.past_fix_index is not None:
+        shown = shown_step(question["answer"]["past_fixes"], record.past_fix_index)
+        step, fix_id = {"text": shown["text"], "sources": shown["sources"]}, UUID(shown["id"])
+    elif record.own_step:
+        step = {"text": record.own_step, "sources": []}
+    return RecordOut(id=app.state.store.add_record(question_id, step, fix_id))
 
 
 @app.put("/api/records/{record_id}/note", status_code=204)

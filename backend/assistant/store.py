@@ -1,6 +1,6 @@
 """Soruları ve usta kayıtlarını PostgreSQL'de saklar."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -18,14 +18,16 @@ create table if not exists questions (
 create table if not exists records (
     id uuid primary key default gen_random_uuid(),
     question_id uuid not null references questions (id),
-    check_index integer,  -- listeden işe yarayan adım
-    own_step text,        -- listede olmayan, ustanın kendi yazdığı adım
+    fix_id uuid not null,  -- aynı çözüm tekrar işe yarayınca aynı kalır
+    step jsonb,            -- boşsa yarım kayıttır: arıza yaşandı, çözümü yazılmadı
     note text,
-    created_at timestamptz not null default now(),
-    -- İkisi de boşsa yarım kayıttır: arıza yaşandı ama çözümü yazılmadı.
-    check (check_index is null or own_step is null)
+    created_at timestamptz not null default now()
 );
 """
+
+# Kayıtların hepsi modele verilir. Bu sayı aşılınca önce benzer kayıtları seçen bir arama
+# gerekir. Denenen küçük dil modelleri ters arızaları karıştırdığı için tek başına yetmez.
+HISTORY_LIMIT = 50
 
 
 class Store:
@@ -53,16 +55,27 @@ class Store:
         with self.pool.connection() as db:
             return db.execute("select * from questions where id = %s", (question_id,)).fetchone()
 
-    def add_record(
-        self, question_id: UUID, check_index: int | None = None, own_step: str | None = None
-    ) -> UUID:
+    def add_record(self, question_id: UUID, step: dict | None, fix_id: UUID | None) -> UUID:
+        record_id = uuid4()
         with self.pool.connection() as db:
-            row = db.execute(
-                "insert into records (question_id, check_index, own_step)"
-                " values (%s, %s, %s) returning id",
-                (question_id, check_index, own_step),
-            ).fetchone()
-        return row["id"]
+            db.execute(
+                "insert into records (id, question_id, fix_id, step) values (%s, %s, %s, %s)",
+                (record_id, question_id, fix_id or record_id, Jsonb(step) if step else None),
+            )
+        return record_id
+
+    def past_fixes(self, machine_id: str) -> list[dict]:
+        """Makinedeki çözümler, en yenisi başta."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "select r.fix_id as id, count(*) as count,"
+                " (array_agg(r.step order by r.created_at))[1] as step,"
+                " array_agg(distinct q.text) as faults"
+                " from records r join questions q on q.id = r.question_id"
+                " where q.machine_id = %s"
+                " group by r.fix_id order by max(r.created_at) desc limit %s",
+                (machine_id, HISTORY_LIMIT),
+            ).fetchall()
 
     def set_note(self, record_id: UUID, note: str | None) -> bool:
         with self.pool.connection() as db:
