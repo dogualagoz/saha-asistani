@@ -2,6 +2,7 @@ fastapi
 google-genai>=3.12
 httpx
 pillow
+psycopg[binary,pool]
 pydantic
 pypdfium2
 pytest

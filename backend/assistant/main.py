@@ -6,14 +6,16 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
+from uuid import UUID
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from google import genai
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, model_validator
 
 from .answer import Step, ask
 from .manual import load_pages, render_page
+from .store import Store
 
 ROOT = Path(__file__).parents[2]
 MANUAL_PATH = ROOT / "belgeler" / "carver-12-25-ton.pdf"
@@ -36,8 +38,32 @@ MACHINES = {
 }
 
 
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+
+
 class Question(BaseModel):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+    text: Text
+
+
+class NewRecord(BaseModel):
+    """İşe yarayan adım. İkisi de boşsa yarım kayıttır, o da kabul edilir."""
+
+    check_index: int | None = None
+    own_step: Text | None = None
+
+    @model_validator(mode="after")
+    def only_one_step(self):
+        if self.check_index is not None and self.own_step is not None:
+            raise ValueError("Kayıtta tek adım olur.")
+        return self
+
+
+class RecordOut(BaseModel):
+    id: UUID
+
+
+class Note(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 
 class SourceOut(BaseModel):
@@ -52,6 +78,7 @@ class StepOut(BaseModel):
 
 
 class AnswerOut(BaseModel):
+    question_id: UUID | None = None
     found: bool
     safety: list[StepOut]
     checks: list[StepOut]
@@ -61,7 +88,10 @@ class AnswerOut(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pages = load_pages(MANUAL_PATH, MANUAL_TITLE)
+    app.state.store = Store(os.environ.get("DATABASE_URL", "postgresql:///saha_asistani"))
+    app.state.store.open()
     yield
+    app.state.store.close()
 
 
 app = FastAPI(title="Saha Asistanı", lifespan=lifespan)
@@ -111,12 +141,40 @@ def ask_question(
 
     for step in answer.dropped:
         logger.warning("Kaynağı doğrulanamayan adım elendi: %s", step)
-    return AnswerOut(
+    result = AnswerOut(
         found=answer.found,
         safety=steps_out(answer.safety) if answer.found else [],
         checks=steps_out(answer.checks),
         nearest=[] if answer.found else steps_out(answer.nearest),
     )
+    saved = result.model_dump(exclude={"question_id"})
+    result.question_id = app.state.store.add_question(machine.id, question.text, saved)
+    return result
+
+
+@app.post("/api/questions/{question_id}/records", status_code=201)
+def add_record(question_id: UUID, record: NewRecord) -> RecordOut:
+    question = app.state.store.get_question(question_id)
+    if question is None:
+        raise HTTPException(404, "Kaydın ait olduğu soru bulunamadı.")
+    checks = question["answer"]["checks"]
+    if record.check_index is not None and not 0 <= record.check_index < len(checks):
+        raise HTTPException(422, "Bu adım listede yok.")
+    return RecordOut(
+        id=app.state.store.add_record(question_id, record.check_index, record.own_step)
+    )
+
+
+@app.put("/api/records/{record_id}/note", status_code=204)
+def set_note(record_id: UUID, note: Note) -> None:
+    if not app.state.store.set_note(record_id, note.text or None):
+        raise HTTPException(404, "Kayıt bulunamadı.")
+
+
+@app.delete("/api/records/{record_id}", status_code=204)
+def undo_record(record_id: UUID) -> None:
+    if not app.state.store.delete_record(record_id):
+        raise HTTPException(404, "Kayıt bulunamadı.")
 
 
 @app.get("/api/manual/pages/{number}")

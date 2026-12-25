@@ -57,7 +57,9 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
 
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
-- Kayıtlar: PostgreSQL.
+- Kayıtlar: PostgreSQL. Adres `DATABASE_URL`, yoksa yerel `saha_asistani`. Testler ayrı bir
+  veritabanı kullanır (`TEST_DATABASE_URL`, yoksa `saha_asistani_test`) ve tablolarını siler.
+- Veritabanı yoksa API testleri atlanır. Commit'ten önce atlanan test olmadığına bak.
 - Model: Gemini API (`google-genai`, Interactions API). Model her adım için sayfa ve birebir
   alıntı verir, `backend/assistant/answer.py` alıntıyı sayfa metninde arar.
 - İstekler `store=False` ile gider, konuşma Google'da saklanmaz.
@@ -90,7 +92,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
 
 **4. Kayıt, tekrar sorma, çelişki uyarısı**
-- [ ] `feat(api): kayıtları PostgreSQL'de sakla`
+- [x] `feat(api): kayıtları PostgreSQL'de sakla`
 - [ ] `feat(web): tek dokunuşla kayıt ve geri al`
 - [ ] `feat(backend): usta kaydını kaynak olarak göster`
 - [ ] `feat(backend): kayıt ile kılavuz arasındaki çelişkiyi bul`

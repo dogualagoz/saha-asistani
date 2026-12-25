@@ -5,10 +5,20 @@ bir kontrol listesi alır. İşe yarayan adıma dokununca kayıt oluşur, aynı 
 sorulunca bu kayıt da kaynak olarak çıkar.
 
 Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
-Kayıt bırakma ve QR kod henüz yok, cevaplar gerçek modelle henüz ölçülmedi.
+Kayıtlar saklanıyor ama henüz cevaplarda kullanılmıyor, QR kod henüz yok, cevaplar gerçek modelle henüz ölçülmedi.
 Kararlar, kurallar ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma
+
+PostgreSQL gerekir. macOS'ta Homebrew ile kuruluysa bir kez:
+
+```bash
+brew services start postgresql@17
+createdb saha_asistani
+createdb saha_asistani_test
+```
+
+Başka bir sunucu için `DATABASE_URL` ve `TEST_DATABASE_URL` ortam değişkenlerini tanımla.
 
 ```bash
 cd backend
