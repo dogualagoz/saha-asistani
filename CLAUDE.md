@@ -84,7 +84,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [ ] `docs: model kararı ve ölçüm sonuçları`
 
 **3. Soru ve kontrol listesi ekranı**
-- [ ] `feat(api): soru uç noktası`
+- [x] `feat(api): soru uç noktası ve işaretli kılavuz sayfası`
 - [ ] `feat(web): makine sayfası ve soru alanı`
 - [ ] `feat(web): kaynaklı kontrol listesi`
 - [ ] `feat(web): kaynağa dokununca orijinal kılavuz sayfası`
@@ -121,5 +121,6 @@ Commit kuralları:
 
 - Kurulum: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 - Testler: `.venv/bin/python -m pytest -q`
+- Sunucu: `.venv/bin/uvicorn assistant.main:app --reload`
 - Ekransız deneme (gerçek API çağrısı, `GEMINI_API_KEY` ister):
   `.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium`

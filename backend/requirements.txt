@@ -1,5 +1,9 @@
+fastapi
 google-genai>=3.12
+httpx
+pillow
 pydantic
 pypdfium2
 pytest
 python-dotenv
+uvicorn

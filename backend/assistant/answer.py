@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .manual import Page
+from .manual import Page, locate
 
 SYSTEM_PROMPT = """\
 Fabrikadaki bakım teknisyenine yardım ediyorsun. Tek bilgi kaynağın sana verilen kılavuz \
@@ -86,22 +86,16 @@ class NoAnswerError(Exception):
     """Model cevabı tamamlamadı. "Bulamadım" ile karıştırılmamalıdır."""
 
 
-def normalize(text: str) -> str:
-    """Satır sonu, boşluk ve tırnak biçimi farklarını yok sayar, kelimelere dokunmaz."""
-    for fancy, simple in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"')):
-        text = text.replace(fancy, simple)
-    return " ".join(text.split()).casefold()
-
-
 def is_genuine(source: QuotedSource, page_texts: dict[int, str]) -> bool:
-    quote = normalize(source.quote)
-    return len(quote.split()) >= MIN_QUOTE_WORDS and quote in page_texts.get(source.page, "")
+    if len(source.quote.split()) < MIN_QUOTE_WORDS:
+        return False
+    return locate(page_texts.get(source.page, ""), source.quote) is not None
 
 
 def verify(draft: Draft, pages: list[Page]) -> Answer:
     """Tek bir alıntısı bile doğrulanamayan adımı eler."""
     titles = {page.number: page.title for page in pages}
-    page_texts = {page.number: normalize(page.text) for page in pages}
+    page_texts = {page.number: page.text for page in pages}
 
     answer = Answer()
     groups = {"safety": answer.safety, "check": answer.checks, "nearest": answer.nearest}

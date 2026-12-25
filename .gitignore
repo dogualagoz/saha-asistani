@@ -9,3 +9,4 @@ dist/
 
 # Telifli kılavuzlar repoya girmez, README indirme adresini verir
 belgeler/*.pdf
+.claude/
