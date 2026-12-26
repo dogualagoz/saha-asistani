@@ -225,6 +225,23 @@ def test_conflicting_record_comes_after_the_others(api, clean, question_id):
     assert [(fix["relation"], fix["count"]) for fix in fixes] == [("absent", 1), ("conflicts", 2)]
 
 
+def test_summary_never_calls_a_doubtful_record_the_last_fix(api, clean, question_id):
+    def last_fix():
+        return api.get("/api/machines/pres-3/summary").json()["faults"][0]["last_fix"]
+
+    save(api, question_id, own_step="Henüz karşılaştırılmadı")
+    assert last_fix() is None
+    save(api, question_id, check_index=0)
+    save_own(api, question_id, "unsafe", text="Şalteri kapatmadan söktüm")
+    save_own(api, question_id, "conflicts", text="Valfi açık bıraktım")
+    again = ask(api, FakeGemini(same_fault=[1, 2, 3, 4])).json()
+    index = [fix["relation"] for fix in again["past_fixes"]].index("conflicts")
+    save(api, again["question_id"], past_fix_index=index)
+    assert last_fix() == "Tahliye valfini kapat."
+    save_own(api, question_id, "absent", text="Yayı değiştirdim")
+    assert last_fix() == "Yayı değiştirdim"
+
+
 def test_unsafe_record_is_a_warning_not_a_solution(api, clean, question_id):
     save_own(api, question_id, "unsafe")
     answer = ask(api, FakeGemini(same_fault=[1])).json()

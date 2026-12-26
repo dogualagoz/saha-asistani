@@ -48,6 +48,7 @@ yüz yüze ve gerçek telefonla gösterilecek.
 - Bütün nedenler elenirse "Kılavuzda başka ne var?" ile kılavuzun tamamı okunur.
 - Kayıttan sonra süre tek dokunuşla sorulur, isteğe bağlıdır. `/m/<makine>/ozet` son 30 günün
   tekrar eden arızalarını ve sürelerini gösterir. Süre onarım süresidir, duruş süresi diye yazılmaz.
+  Kılavuzla çelişen, güvenliğe aykırı veya karşılaştırılmamış kayıt orada "Son çözüm" olmaz.
 
 ## Usta kaydı
 

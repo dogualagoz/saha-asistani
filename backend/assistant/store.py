@@ -171,14 +171,22 @@ class Store:
             return db.execute(query, (minutes, record_id)).rowcount == 1
 
     def summary(self, machine_id: str, days: int) -> list[dict]:
-        """Son günlerde kaydedilen arızalar. Aynı belirti tek satırda toplanır."""
+        """Son günlerde kaydedilen arızalar. Aynı belirti tek satırda toplanır.
+
+        Kılavuzla çelişen, güvenliğe aykırı veya karşılaştırılmamış kayıt "son çözüm" olmaz.
+        Tekrarlanan kaydın sonucu ilk kayıtta durduğu için fix_id üzerinden bakılır.
+        """
         with self.pool.connection() as db:
             return db.execute(
                 "select coalesce(min(q.answer->'diagnosis'->>'symptom'), min(q.text)) as text,"
                 " count(*) as count, avg(r.minutes)::int as average_minutes,"
                 " sum(r.minutes)::int as total_minutes, count(r.minutes) as timed,"
                 " (array_agg(r.step->>'text' order by r.created_at desc)"
-                "  filter (where r.step is not null))[1] as last_fix"
+                "  filter (where coalesce("
+                "   (select f.review->>'relation' from records f"
+                "    where f.fix_id = r.fix_id and f.review is not null limit 1),"
+                "   case when jsonb_array_length(r.step->'sources') > 0 then 'supports' end"
+                "  ) in ('supports', 'absent')))[1] as last_fix"
                 " from records r join questions q on q.id = r.question_id"
                 " where q.machine_id = %s and r.created_at > now() - make_interval(days => %s)"
                 " group by lower(coalesce(q.answer->'diagnosis'->>'symptom', q.text))"
