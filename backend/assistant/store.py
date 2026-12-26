@@ -1,4 +1,4 @@
-"""Soruları ve usta kayıtlarını PostgreSQL'de saklar."""
+"""Soruları, usta kayıtlarını, belgeleri ve arıza haritasını PostgreSQL'de saklar."""
 
 from uuid import UUID, uuid4
 
@@ -27,7 +27,32 @@ create table if not exists records (
 alter table records add column if not exists review jsonb;
 -- aynı konuşmadaki önceki soru
 alter table questions add column if not exists previous_id uuid references questions (id);
+alter table records add column if not exists minutes integer;
+
+create table if not exists documents (
+    id uuid primary key default gen_random_uuid(),
+    machine_id text not null,
+    title text not null,
+    pdf bytea not null,
+    page_count integer not null,
+    status text not null default 'new',  -- new, reading, ready, failed
+    created_at timestamptz not null default now()
+);
+create table if not exists faults (
+    id uuid primary key default gen_random_uuid(),
+    machine_id text not null,
+    document uuid references documents (id) on delete cascade,  -- boşsa usta anlattı
+    symptom text not null,
+    body jsonb not null,  -- nedenler, sorular, çözümler ve kaynakları
+    approved boolean not null default false,
+    position serial
+);
+-- sunucu okurken kapandıysa belge yarım kalmıştır
+update documents set status = 'failed' where status = 'reading';
 """
+
+FAULT = "id, machine_id, document, symptom, body, approved"
+DOCUMENT = "id, title, page_count, status"
 
 # Kayıtların hepsi modele verilir. Bu sayı aşılınca önce benzer kayıtları seçen bir arama
 # gerekir. Denenen küçük dil modelleri ters arızaları karıştırdığı için tek başına yetmez.
@@ -90,12 +115,25 @@ class Store:
                 (machine_id,),
             ).fetchall()
 
-    def add_record(self, question_id: UUID, step: dict | None, fix_id: UUID | None) -> UUID:
+    def add_record(
+        self,
+        question_id: UUID,
+        step: dict | None,
+        fix_id: UUID | None = None,
+        review: dict | None = None,
+    ) -> UUID:
         record_id = uuid4()
         with self.pool.connection() as db:
             db.execute(
-                "insert into records (id, question_id, fix_id, step) values (%s, %s, %s, %s)",
-                (record_id, question_id, fix_id or record_id, Jsonb(step) if step else None),
+                "insert into records (id, question_id, fix_id, step, review)"
+                " values (%s, %s, %s, %s, %s)",
+                (
+                    record_id,
+                    question_id,
+                    fix_id or record_id,
+                    Jsonb(step) if step else None,
+                    Jsonb(review) if review else None,
+                ),
             )
         return record_id
 
@@ -106,7 +144,8 @@ class Store:
                 "select r.fix_id as id, count(*) as count,"
                 " (array_agg(r.step order by r.created_at))[1] as step,"
                 " (array_agg(r.review) filter (where r.review is not null))[1] as review,"
-                " array_agg(distinct q.text) as faults"
+                " array_agg(distinct q.text) || array_remove("
+                "  array_agg(distinct q.answer->'diagnosis'->>'symptom'), null) as faults"
                 " from records r join questions q on q.id = r.question_id"
                 " where q.machine_id = %s"
                 " group by r.fix_id order by max(r.created_at) desc limit %s",
@@ -116,7 +155,7 @@ class Store:
     def get_record(self, record_id: UUID) -> dict | None:
         with self.pool.connection() as db:
             return db.execute(
-                "select r.fix_id, r.step, r.review, q.text as fault"
+                "select r.fix_id, r.step, r.review, q.text as fault, q.machine_id"
                 " from records r join questions q on q.id = r.question_id where r.id = %s",
                 (record_id,),
             ).fetchone()
@@ -126,6 +165,27 @@ class Store:
             query = "update records set review = %s where fix_id = %s"
             db.execute(query, (Jsonb(review), fix_id))
 
+    def set_minutes(self, record_id: UUID, minutes: int | None) -> bool:
+        with self.pool.connection() as db:
+            query = "update records set minutes = %s where id = %s"
+            return db.execute(query, (minutes, record_id)).rowcount == 1
+
+    def summary(self, machine_id: str, days: int) -> list[dict]:
+        """Son günlerde kaydedilen arızalar. Aynı belirti tek satırda toplanır."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "select coalesce(min(q.answer->'diagnosis'->>'symptom'), min(q.text)) as text,"
+                " count(*) as count, avg(r.minutes)::int as average_minutes,"
+                " sum(r.minutes)::int as total_minutes, count(r.minutes) as timed,"
+                " (array_agg(r.step->>'text' order by r.created_at desc)"
+                "  filter (where r.step is not null))[1] as last_fix"
+                " from records r join questions q on q.id = r.question_id"
+                " where q.machine_id = %s and r.created_at > now() - make_interval(days => %s)"
+                " group by lower(coalesce(q.answer->'diagnosis'->>'symptom', q.text))"
+                " order by count(*) desc, sum(r.minutes) desc nulls last",
+                (machine_id, days),
+            ).fetchall()
+
     def set_note(self, record_id: UUID, note: str | None) -> bool:
         with self.pool.connection() as db:
             query = "update records set note = %s where id = %s"
@@ -134,3 +194,92 @@ class Store:
     def delete_record(self, record_id: UUID) -> bool:
         with self.pool.connection() as db:
             return db.execute("delete from records where id = %s", (record_id,)).rowcount == 1
+
+    def documents(self, machine_id: str) -> list[dict]:
+        with self.pool.connection() as db:
+            return db.execute(
+                f"select {DOCUMENT} from documents where machine_id = %s order by created_at, id",
+                (machine_id,),
+            ).fetchall()
+
+    def has_document(self, document_id: UUID) -> bool:
+        with self.pool.connection() as db:
+            query = "select 1 from documents where id = %s"
+            return db.execute(query, (document_id,)).fetchone() is not None
+
+    def add_document(
+        self, machine_id: str, title: str, pdf: bytes, page_count: int, id: UUID | None = None
+    ) -> UUID:
+        document_id = id or uuid4()
+        with self.pool.connection() as db:
+            db.execute(
+                "insert into documents (id, machine_id, title, pdf, page_count)"
+                " values (%s, %s, %s, %s, %s)",
+                (document_id, machine_id, title, pdf, page_count),
+            )
+        return document_id
+
+    def get_pdf(self, document_id: UUID) -> bytes | None:
+        with self.pool.connection() as db:
+            query = "select pdf from documents where id = %s"
+            row = db.execute(query, (document_id,)).fetchone()
+        return row and row["pdf"]
+
+    def start_reading(self, document_id: UUID) -> dict | None:
+        """Aynı belge iki kez okunmasın diye yalnızca haritası olmayan belgede başlar."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "update documents set status = 'reading' where id = %s"
+                f" and status in ('new', 'failed') returning {DOCUMENT}",
+                (document_id,),
+            ).fetchone()
+
+    def set_status(self, document_id: UUID, status: str) -> None:
+        with self.pool.connection() as db:
+            db.execute("update documents set status = %s where id = %s", (status, document_id))
+
+    def save_map(self, document_id: UUID, faults: list[tuple[str, dict]]) -> None:
+        with self.pool.connection() as db:
+            for symptom, body in faults:
+                db.execute(
+                    "insert into faults (machine_id, document, symptom, body)"
+                    " select machine_id, id, %s, %s from documents where id = %s",
+                    (symptom, Jsonb(body), document_id),
+                )
+            db.execute("update documents set status = 'ready' where id = %s", (document_id,))
+
+    def delete_document(self, document_id: UUID) -> bool:
+        with self.pool.connection() as db:
+            query = "delete from documents where id = %s"
+            return db.execute(query, (document_id,)).rowcount == 1
+
+    def faults(self, machine_id: str) -> list[dict]:
+        with self.pool.connection() as db:
+            return db.execute(
+                f"select {FAULT} from faults where machine_id = %s order by position",
+                (machine_id,),
+            ).fetchall()
+
+    def get_fault(self, fault_id: UUID) -> dict | None:
+        with self.pool.connection() as db:
+            query = f"select {FAULT} from faults where id = %s"
+            return db.execute(query, (fault_id,)).fetchone()
+
+    def add_told_faults(self, machine_id: str, faults: list[tuple[str, dict]]) -> list[UUID]:
+        ids = [uuid4() for _ in faults]
+        with self.pool.connection() as db:
+            for fault_id, (symptom, body) in zip(ids, faults):
+                db.execute(
+                    "insert into faults (id, machine_id, symptom, body) values (%s, %s, %s, %s)",
+                    (fault_id, machine_id, symptom, Jsonb(body)),
+                )
+        return ids
+
+    def update_fault(self, fault_id: UUID, body: dict, approved: bool = False) -> None:
+        with self.pool.connection() as db:
+            query = "update faults set body = %s, approved = approved or %s where id = %s"
+            db.execute(query, (Jsonb(body), approved, fault_id))
+
+    def delete_fault(self, fault_id: UUID) -> bool:
+        with self.pool.connection() as db:
+            return db.execute("delete from faults where id = %s", (fault_id,)).rowcount == 1

@@ -21,18 +21,25 @@ class Page:
     title: str
     number: int
     text: str
+    document: str | None = None
+    offset: int = 0
+
+    @property
+    def key(self) -> int:
+        """Modele verilen numara, makinenin bütün belgelerinde tektir."""
+        return self.offset + self.number
 
 
-def load_pages(pdf_path: Path, title: str) -> list[Page]:
+def load_pages(source: Path | bytes, title: str, document: str | None = None) -> list[Page]:
     """Metni olan sayfaları döndürür. Yalnızca çizim içeren sayfalar atlanır."""
     with _pdfium_lock:
-        pdf = pypdfium2.PdfDocument(pdf_path)
+        pdf = pypdfium2.PdfDocument(source)
         try:
             texts = [page.get_textpage().get_text_range() for page in pdf]
         finally:
             pdf.close()
     return [
-        Page(title=title, number=number, text=text)
+        Page(title=title, number=number, text=text, document=document)
         for number, text in enumerate(texts, start=1)
         if text.strip()
     ]
@@ -68,11 +75,23 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
     return first, last - first + 1
 
 
-def render_page(pdf_path: Path, number: int, quotes: list[str]) -> bytes:
+def count_pages(source: Path | bytes) -> int:
+    """Yalnızca çizim içeren sayfalar da sayılır."""
+    with _pdfium_lock:
+        pdf = pypdfium2.PdfDocument(source)
+        try:
+            return len(pdf)
+        finally:
+            pdf.close()
+
+
+def render_page(source: Path | bytes, number: int, quotes: list[str]) -> bytes:
     """Sayfayı PNG olarak verir. Sayfada geçen alıntıların üstünü işaretler."""
     with _pdfium_lock:
-        pdf = pypdfium2.PdfDocument(pdf_path)
+        pdf = pypdfium2.PdfDocument(source)
         try:
+            if not 1 <= number <= len(pdf):
+                raise IndexError(number)
             page = pdf[number - 1]
             image = page.render(scale=RENDER_SCALE).to_pil().convert("RGB")
             textpage = page.get_textpage()

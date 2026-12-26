@@ -1,84 +1,16 @@
-import json
-import os
-from types import SimpleNamespace
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
-from fastapi.testclient import TestClient
+from fakes import BALL, INVENTED, VALVE, FakeGemini, ask, rows
 
 from assistant import auth, main
-from assistant.main import MANUAL_PATH, api as api_router, app, get_client
+from assistant.common import get_client
+from assistant.library import CARVER_ID, CARVER_PATH
+from assistant.main import app
 
 pytestmark = pytest.mark.skipif(
-    not MANUAL_PATH.exists(), reason="Kılavuz PDF'i indirilmemiş, README'ye bak"
+    not CARVER_PATH.exists(), reason="Kılavuz PDF'i indirilmemiş, README'ye bak"
 )
-
-VALVE = {"page": 16, "quote": "Close release valve."}
-BALL = {"page": 16, "quote": "c) Replace ball."}
-INVENTED = {"page": 16, "quote": "Replace the heating element."}
-
-
-class FakeGemini:
-    def __init__(
-        self,
-        steps=(),
-        error=None,
-        same_fault=(),
-        relation="absent",
-        intent="fault",
-        question="",
-        tried=(),
-        parts=(),
-    ):
-        self.interactions = self
-        steps = [{"work": "look", **step} for step in steps]
-        review = {"relation": relation, "text": "Kılavuz valfi kapat diyor."}
-        review["sources"] = [] if relation == "absent" else [VALVE]
-        self.outputs = {
-            "DraftMessage": {"intent": intent, "question": question, "tried": list(tried)},
-            "Draft": {"sections": [], "steps": steps, "same_fault": list(same_fault)},
-            "InfoDraft": {"sections": [], "parts": list(parts)},
-            "DraftReview": review,
-        }
-        self.inputs = {}
-        self.error = error
-
-    def create(self, **request):
-        if self.error:
-            raise self.error
-        kind = request["response_format"]["schema"]["title"]
-        self.inputs[kind] = request["input"]
-        output = json.dumps(self.outputs[kind])
-        return SimpleNamespace(status="completed", output_text=output, usage=None)
-
-
-@pytest.fixture(scope="module")
-def database():
-    url = os.environ.get("TEST_DATABASE_URL", "postgresql:///saha_asistani_test")
-    try:
-        with psycopg.connect(url, connect_timeout=3) as db:
-            db.execute("drop table if exists records, questions")
-    except psycopg.OperationalError:
-        pytest.skip("Test veritabanına bağlanılamadı, README'ye bak")
-    return url
-
-
-@pytest.fixture
-def api(database, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", database)
-    monkeypatch.setenv("APP_PASSWORD", "deneme")
-    monkeypatch.setattr(auth, "time", SimpleNamespace(sleep=lambda seconds: None))
-    with TestClient(app) as client:
-        assert client.post("/api/login", json={"password": " deneme "}).status_code == 204
-        yield client
-    app.dependency_overrides.clear()
-
-
-def ask(api, gemini, machine="pres-3", text="Basınç yavaş düşüyor", previous_id=None):
-    app.dependency_overrides[get_client] = lambda: gemini
-    question = {"text": text, "previous_id": previous_id}
-    return api.post(f"/api/machines/{machine}/questions", json=question)
 
 
 def test_answer_has_safety_and_sourced_checks(api):
@@ -106,10 +38,13 @@ def test_model_failure_is_not_reported_as_not_found(api):
 def test_nothing_is_readable_without_the_password(api):
     api.cookies.clear()
     ids = {"machine_id": "pres-3", "question_id": uuid4(), "record_id": uuid4(), "number": 16}
-    for route in api_router.routes:
-        for method in route.methods:
-            response = api.request(method, route.path.format(**ids), json={"text": "Soru"})
-            assert response.status_code == 401, route.path
+    ids |= {"document_id": uuid4(), "fault_id": uuid4()}
+    paths = {path: spec for path, spec in app.openapi()["paths"].items() if path != "/api/login"}
+    assert len(paths) > 15
+    for path, spec in paths.items():
+        for method in spec:
+            response = api.request(method, path.format(**ids), json={"text": "Soru"})
+            assert response.status_code == 401, path
 
     assert api.post("/api/login", json={"password": "yanlış"}).status_code == 401
     assert api.get("/api/machines/pres-3").status_code == 401
@@ -151,25 +86,16 @@ def test_sample_machine_is_marked(api):
 
 
 def test_manual_page_is_an_image_and_quote_changes_it(api):
-    plain = api.get("/api/manual/pages/16")
-    marked = api.get("/api/manual/pages/16", params={"quote": VALVE["quote"]})
-
-    both = api.get("/api/manual/pages/16", params={"quote": [VALVE["quote"], "Replace ram seal"]})
+    url = f"/api/documents/{CARVER_ID}/pages"
+    plain = api.get(f"{url}/16")
+    marked = api.get(f"{url}/16", params={"quote": VALVE["quote"]})
+    both = api.get(f"{url}/16", params={"quote": [VALVE["quote"], "Replace ram seal"]})
 
     assert plain.headers["content-type"] == "image/png"
     assert len({plain.content, marked.content, both.content}) == 3
-    assert api.get("/api/manual/pages/99").status_code == 404
-
-
-def rows(database, table):
-    with psycopg.connect(database, row_factory=psycopg.rows.dict_row) as db:
-        return {row["id"]: row for row in db.execute(f"select * from {table}")}
-
-
-@pytest.fixture
-def clean(database):
-    with psycopg.connect(database) as db:
-        db.execute("truncate records, questions")
+    for number in (0, 99):
+        assert api.get(f"{url}/{number}").status_code == 404
+    assert api.get(f"/api/documents/{uuid4()}/pages/16").status_code == 404
 
 
 @pytest.fixture
@@ -441,3 +367,36 @@ def test_record_text_cannot_break_out_of_its_tag(api, clean):
     ask(api, gemini)
 
     assert gemini.inputs["Draft"].count("<kayıt") == 1
+
+
+def test_translation_is_checked_and_failure_keeps_the_answer(api, database, clean):
+    step = {"kind": "check", "text": "Valfi çevir.", "sources": [VALVE]}
+    gemini = FakeGemini([step])
+    gemini.outputs["Proof"]["problems"] = [
+        {"number": 1, "field": "text", "problem": "eksik", "text": "Valfi kapat."}
+    ]
+    assert ask(api, gemini).json()["checks"][0]["text"] == "Valfi kapat."
+
+    gemini.outputs["Proof"] = {"bozuk": True}
+    assert ask(api, gemini).json()["checks"][0]["text"] == "Valfi çevir."
+
+    step["text"] = "Valfi aç."  # Kaynak "Close" diyor, istek yanıtsız kalsa da kod eler
+    gemini = FakeGemini([step])
+    gemini.outputs["Proof"] = {"bozuk": True}
+    assert ask(api, gemini).json()["checks"] == []
+
+
+def test_step_with_an_unsourced_number_is_dropped(api, database, clean):
+    step = {"kind": "check", "text": "Valfi 5 tur kapat.", "sources": [VALVE]}
+    answer = ask(api, FakeGemini([step])).json()
+
+    assert not answer["found"] and answer["checks"] == answer["safety"] == []
+
+
+def test_fix_that_loses_turkish_letters_is_refused(api, database, clean):
+    step = {"kind": "check", "text": "Valfi sıkıca kapat.", "sources": [VALVE]}
+    gemini = FakeGemini([step])
+    gemini.outputs["Proof"]["problems"] = [
+        {"number": 1, "field": "text", "problem": "yazım", "text": "Valfi sikica kapat."}
+    ]
+    assert ask(api, gemini).json()["checks"][0]["text"] == "Valfi sıkıca kapat."

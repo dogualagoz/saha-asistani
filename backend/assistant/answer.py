@@ -130,6 +130,7 @@ class Source:
     label: str
     page: int | None = None
     quote: str = ""
+    document: str | None = None
 
 
 # Her cevabın başında gösterilir, model yazmayı unutabildiği için ona bırakılmaz. Metni bir insan onaylamalıdır.
@@ -163,9 +164,10 @@ class PastFix:
 
     @property
     def relation(self) -> str:
-        if self.step and self.step.sources:
-            return "supports"  # Adım kılavuzdan seçilmişti
-        return self.review.relation if self.review else "unchecked"
+        if self.review:
+            return self.review.relation
+        # Kaynağı olan adım kılavuzdan seçilmişti
+        return "supports" if self.step and self.step.sources else "unchecked"
 
 
 @dataclass
@@ -198,19 +200,23 @@ def is_genuine(source: QuotedSource, page_texts: dict[int, str]) -> bool:
 
 def sourced_step(text: str, sources: Sequence[QuotedSource], pages: list[Page]) -> Step | None:
     """Tek bir alıntı bile sayfasında bulunamazsa adım yoktur."""
-    titles = {page.number: page.title for page in pages}
-    page_texts = {page.number: page.text for page in pages}
+    by_key = {page.key: page for page in pages}
+    page_texts = {key: page.text for key, page in by_key.items()}
     if not sources or not all(is_genuine(source, page_texts) for source in sources):
         return None
     return Step(
         text.strip(),
-        tuple(Source(titles[s.page], s.page, " ".join(s.quote.split())) for s in sources),
+        tuple(
+            Source(page.title, page.number, " ".join(s.quote.split()), page.document)
+            for s in sources
+            for page in [by_key[s.page]]
+        ),
     )
 
 
 def quoted_in(source: Source, steps: list[Step]) -> bool:
     return any(
-        source.page == other.page
+        (source.document, source.page) == (other.document, other.page)
         and (locate(source.quote, other.quote) or locate(other.quote, source.quote))
         for step in steps
         for other in step.sources
@@ -238,6 +244,18 @@ def add_general_safety(answer: Answer) -> None:
     answer.safety.insert(0, Step(GENERAL_SAFETY_TEXT, (GENERAL_SAFETY_SOURCE,)))
 
 
+def add_history(answer: Answer, fixes: Sequence[PastFix]) -> None:
+    """Güvenliğe aykırı veya henüz denetlenmemiş kayıt çözüm değil uyarıdır."""
+    for fix in fixes:
+        if fix.step is None:
+            answer.unsolved_count += fix.count
+        elif fix.relation in ("unsafe", "unchecked"):
+            answer.warnings.append(fix)
+        else:
+            answer.past_fixes.append(fix)
+    answer.past_fixes.sort(key=lambda fix: (fix.relation == "conflicts", -fix.count))
+
+
 def verify(
     draft: Draft,
     pages: list[Page],
@@ -246,8 +264,7 @@ def verify(
 ) -> Answer:
     """Kaynağı doğrulanamayan adımı eler.
 
-    Kayıtlarda modelden yalnızca numara alınır, gösterilen metin veritabanından gelir. Güvenlik
-    kuralına aykırı veya henüz denetlenmemiş kayıt çözüm değil uyarıdır.
+    Kayıtlarda modelden yalnızca numara alınır, gösterilen metin veritabanından gelir.
     """
     answer = Answer()
     groups = {"safety": answer.safety, "check": answer.checks, "nearest": answer.nearest}
@@ -257,17 +274,8 @@ def verify(
         else:
             answer.dropped.append(step)
 
-    for number in sorted(set(draft.same_fault)):
-        if not 1 <= number <= len(history):
-            continue
-        fix = history[number - 1]
-        if fix.step is None:
-            answer.unsolved_count += fix.count
-        elif fix.relation in ("unsafe", "unchecked"):
-            answer.warnings.append(fix)
-        else:
-            answer.past_fixes.append(fix)
-    answer.past_fixes.sort(key=lambda fix: (fix.relation == "conflicts", -fix.count))
+    numbers = sorted(set(draft.same_fault))
+    add_history(answer, [history[n - 1] for n in numbers if 1 <= n <= len(history)])
 
     if answer.checks:
         answer.nearest.clear()
@@ -282,7 +290,7 @@ def verify(
 def section_list(pages: list[Page]) -> str:
     """Kılavuzun başlıkları. Sorunun hemen önünde durunca model ayrı bölümleri atlamıyor."""
     titles = [
-        f"{title.strip()} (s. {page.number})"
+        f"{title.strip()} (s. {page.key})"
         for page in pages
         for title in SECTION_TITLE.findall(page.text)
     ]
@@ -290,15 +298,16 @@ def section_list(pages: list[Page]) -> str:
 
 
 def manual_text(pages: list[Page]) -> str:
-    return "\n\n".join(f'<sayfa no="{p.number}">\n{p.text}\n</sayfa>' for p in pages)
+    return "\n\n".join(f'<sayfa no="{p.key}">\n{p.text}\n</sayfa>' for p in pages)
+
+
+def words(text: str) -> list[str]:
+    # Türkçede I'nın küçüğü ı, İ'nin küçüğü i'dir. Python ikisini de bilmez.
+    return re.findall(r"\w+", text.replace("I", "ı").replace("İ", "i").casefold())
 
 
 def same_words(question: str, history: Sequence[PastFix]) -> list[int]:
     """Arızası aynı kelimelerle yazılmış kayıtların numaraları."""
-
-    def words(text: str) -> list[str]:
-        return re.findall(r"\w+", text.casefold())
-
     return [
         number
         for number, fix in enumerate(history, start=1)
