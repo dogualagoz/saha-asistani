@@ -147,6 +147,8 @@ seçilebilen PDF, en çok 25 MB, makine başına toplam 400.000 karakter.
   "sık" ile "gevşet") kod, geri kalanını ikinci bir istek denetler.
   Alıntının gerçek olması Türkçesinin doğru olduğunu göstermez: model bir kez "close the press"
   yerine "presi kapat" yazdı. Canlı cevapta istek 8 saniyede bitmezse yalnızca kodun denetimi yapılır.
+- Yanlış çevrilen parça adı `answer.py` içindeki `TERMS`'e eklenir ("packing" bir kez "paketleme"
+  çıktı, doğrusu "salmastra"). Arıza istemi ölçülmüş hâliyle kaldığı için bu liste orada kullanılmaz.
 - Denetime neden, soru ve çözüm birlikte verilir. Ayrı ayrı verince doğru olanı bozuyordu.
 - İşe yaradığı üstte gösterilen adım, kontrol listesinde tekrarlanmaz.
 - Kayıtları küçük bir dil modeliyle eşleştirmek denendi, tek başına yetmedi. Kendi yazdığımız 35

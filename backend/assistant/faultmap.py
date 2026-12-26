@@ -13,8 +13,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from .answer import (
-    PART_NAMES,
     QUOTE_RULES,
+    TERMS,
     PastFix,
     QuotedSource,
     Step,
@@ -57,7 +57,7 @@ work: Soruyu cevaplamak için ne gerektiği. look: hiçbir şey sökmeden bakmak
 denemek yeter. open: parça sökmek gerekir.
 fix: Çözüm, "sen" diliyle. Örnek: "Tahliye valfini kapat."
 
-Belirti dahil bütün metinleri Türkçe yaz, "siz" diliyle yazma. {PART_NAMES} Sayıları ve \
+Belirti dahil bütün metinleri Türkçe yaz, "siz" diliyle yazma. {TERMS} Sayıları ve \
 birimleri belgedeki gibi bırak, lbs yerine "lb" yaz.
 
 Her limit, uyarı ve nedeni dayandığı cümlelerle kaynaklandır. Nedende hem nedeni hem çözümü \

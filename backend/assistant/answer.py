@@ -24,6 +24,10 @@ PART_NAMES = """\
 yerine "tablalar arası açıklık", seal yerine "keçe", release valve yerine \
 "tahliye valfi", gauge yerine "gösterge", rebuild kit yerine "yenileme takımı" yaz."""
 
+# Arıza istemi ölçülmüş hâliyle kalsın diye bu adlar yalnızca haritada ve çeviri denetiminde geçer.
+TERMS = f"""\
+{PART_NAMES} packing "salmastra"dır, "paketleme" değil. factory "üretici firma"dır, "fabrika" değil."""
+
 QUOTE_RULES = """\
 Alıntıyı kılavuzdan harfi harfine kopyala: çevirme, kısaltma, üç nokta koyma, ayrı yerlerdeki \
 metinleri birleştirme. Alıntı en az üç kelime olsun. Sayfa numarası, alıntıyı içine alan \
