@@ -69,6 +69,8 @@ yüz yüze ve gerçek telefonla gösterilecek.
 
 ## Sohbet
 
+- Açılış da sohbettir: asistan kodda yazılı bir mesajla karşılar, altında baktığı yerler etiket olarak
+  durur, örnek sorular kullanıcının balonu gibi sağdadır ve dokununca gönderilir. Tablo konmaz.
 - Ekran bir sohbettir, ama cevap serbest metin değildir: güvenlik kartı, kaynaklı adımlar ve
   "İşe yaradı" düğmesi aynen durur. Model sohbet cümlesi yazmaz.
 - Devam sorusu önceki mesajlara bakılarak anlaşılır ("o nerede?"). Konuşma kaynak sayılmaz.
@@ -235,6 +237,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(backend): devam sorularını ve bilgi sorularını cevapla`
 - [x] `feat(web): ekranı sohbet düzenine çevir`
 - [x] `feat(web): arayüzü daha modern ve teknik bir görünüme geçir`
+- [x] `feat(web): açılışı sohbet mesajına çevir`
 - [ ] `fix: gerçek telefonla denemede çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:

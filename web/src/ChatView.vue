@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AnswerView from './AnswerView.vue'
 import AppIcon from './AppIcon.vue'
-import MachinePanel from './MachinePanel.vue'
+import AssistantName from './AssistantName.vue'
+import WelcomeMessage from './WelcomeMessage.vue'
 import { askQuestion, type Citation } from './api'
 import { loadTurns, previousQuestionId, storeTurns, type Turn } from './conversation'
 
@@ -17,6 +18,7 @@ const loading = ref(false)
 const field = ref<HTMLTextAreaElement>()
 const thread = ref<HTMLElement>()
 const started = computed(() => turns.value.length > 0)
+const chatCount = ref(0) // Yeni sohbette karşılama tazelenir
 let currentAsk = 0
 
 watch(turns, (value) => storeTurns(props.machineId, value), { deep: true })
@@ -74,6 +76,7 @@ function startOver() {
   currentAsk++
   loading.value = false
   turns.value = []
+  chatCount.value++
   message.value = ''
   window.scrollTo({ top: 0 })
 }
@@ -83,18 +86,11 @@ defineExpose({ started, startOver })
 
 <template>
   <div class="chat">
-    <section v-if="!started" class="welcome">
-      <h2 class="title">Sorun ne?</h2>
-      <p class="soft">Kılavuzda ve bu makinedeki usta kayıtlarında arar, kaynağını gösteririm.</p>
-      <MachinePanel :machine-id="machineId" />
-      <a v-if="!examples.length" class="button" :href="`/m/${machineId}/usta`">
-        <AppIcon name="mic" />Ustası önce arızaları anlatsın
-      </a>
-    </section>
-
-    <div v-else ref="thread" class="thread" role="log">
+    <div ref="thread" class="thread" role="log">
+      <WelcomeMessage :key="chatCount" :machine-id="machineId" :known="examples.length > 0" />
       <article v-for="(turn, index) in turns" :key="index" class="turn">
-        <h2 class="question">{{ turn.question }}</h2>
+        <h2 class="question bubble">{{ turn.question }}</h2>
+        <AssistantName />
         <template v-if="turn.error">
           <p class="error" role="alert">{{ turn.error }}</p>
           <button v-if="index === turns.length - 1" class="button" @click="retry">Tekrar sor</button>
@@ -130,10 +126,10 @@ defineExpose({ started, startOver })
           v-for="example in examples"
           :key="example"
           type="button"
-          class="chip example"
+          class="bubble example"
           @click="ask(example)"
         >
-          {{ example }}<AppIcon name="next" />
+          {{ example }}
         </button>
       </template>
       <div class="composer">
@@ -165,22 +161,6 @@ defineExpose({ started, startOver })
   min-height: calc(100dvh - var(--bar-height) - 1px - env(safe-area-inset-top));
 }
 
-.welcome {
-  flex: 1;
-  display: grid;
-  align-content: center;
-  gap: 0.5rem;
-  padding: 1.5rem 1rem 1.25rem;
-}
-
-.welcome .frame {
-  margin-top: 1rem;
-}
-
-.welcome .button {
-  margin-top: 0.5rem;
-}
-
 .thread {
   flex: 1;
   padding: 0 1rem;
@@ -189,7 +169,7 @@ defineExpose({ started, startOver })
 .turn {
   display: grid;
   align-content: start;
-  gap: 1rem;
+  gap: 0.75rem;
   padding: 1rem 0 1.5rem;
   scroll-margin-top: calc(var(--bar-height) + env(safe-area-inset-top));
 }
@@ -199,15 +179,19 @@ defineExpose({ started, startOver })
   min-height: calc(100dvh - var(--bar-height) - 6rem - env(safe-area-inset-top));
 }
 
-.question {
-  justify-self: end;
+.bubble {
   max-width: 85%;
   padding: 0.625rem 0.9375rem;
-  border-radius: 16px;
-  background: var(--surface);
+  border-radius: 18px 18px 5px 18px;
   font-size: 1rem;
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.question {
+  justify-self: end;
+  margin-bottom: 0.25rem;
+  background: var(--surface);
 }
 
 .waiting {
@@ -259,21 +243,24 @@ defineExpose({ started, startOver })
   position: sticky;
   bottom: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 0.5rem;
   padding: 0.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   background: var(--page);
 }
 
+/* Hazır mesaj: kullanıcının balonuyla aynı yerde ve biçimde, dokununca gönderilir */
 .example {
-  justify-content: space-between;
-  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  background: var(--page);
+  color: var(--ink);
+  text-align: left;
 }
 
-.example svg {
-  width: 1rem;
-  height: 1rem;
-  color: var(--ink-soft);
+.example:active {
+  background: var(--surface);
 }
 
 /* Kayıt veya not yazılırken ekranda tek yazı kutusu kalır */

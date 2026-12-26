@@ -50,7 +50,6 @@ async function openMachine() {
       <a v-if="view" class="icon back" :href="`/m/${machineId}`" aria-label="Sohbete dön">
         <AppIcon name="back" />
       </a>
-      <AppMark v-else />
       <div class="machine">
         <h1>
           {{ machine.name }}<AppIcon name="next" /><span>{{ screen }}</span>
