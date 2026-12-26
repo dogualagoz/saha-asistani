@@ -1,8 +1,8 @@
 # Saha Asistanı
 
-Fabrikadaki bakım teknisyeni makinenin QR kodunu okutur, sorununu Türkçe sorar ve
-kaynağı görünen kısa bir kontrol listesi alır. İşe yarayan adıma dokununca kayıt oluşur,
-aynı sorun tekrar sorulunca bu kayıt da kaynak olarak çıkar.
+Fabrikadaki bakım teknisyeni makinenin QR kodunu okutur ve sorununu Türkçe sorar. Sistem nedeni
+adım adım, kaynağını göstererek buldurur. İşe yarayan adıma dokununca kayıt oluşur, aynı sorun
+tekrar sorulunca bu kayıt da kaynak olarak çıkar.
 
 İlk hedef kauçuk parça üreten bir fabrika. Demo önce bakım müdürüne, sonra yatırımcıya,
 yüz yüze ve gerçek telefonla gösterilecek.
@@ -19,6 +19,35 @@ yüz yüze ve gerçek telefonla gösterilecek.
    yapılanlar, en son parça değişimi gelir.
 6. Kayıt tek dokunuşla biter, yarım kayıt da kabul edilir, not isteğe bağlıdır.
 7. Gerçek fabrika verisi yok. Örnek kayıtlar ekranda "örnek veri" diye işaretlenir.
+
+## Arıza haritası
+
+- Harita, bir makinenin arızaları, nedenleri, her nedeni sınayan soru ve çözümüdür. Yüklenen PDF'ten
+  veya ustanın anlatımından bir kez çıkarılır, sonra her soruda yeniden kullanılır.
+- Bir insan onaylamadan kullanılmaz. Onaylı harita yoksa cevap doğrudan kılavuzdan gelir.
+- Kaynak kuralı aynıdır: alıntısı sayfada veya ustanın sözünde harfi harfine geçmeyen neden,
+  alıntısında olmayan sayı haritaya girmez.
+- Nedeni gidermek yerine yeniden yaratan çözümü ("valf açık" → "valfi aç") kod eler. Model bunu bir
+  denemede yazdı ve onaylarken gözden kaçtı. Bu yüzden onay kartında kılavuzun kendi cümlesi de
+  Türkçesinin yanında durur.
+- Usta anlatımının çözümü eksikse ekranda sorulur. Onaylanınca kılavuzla karşılaştırılır.
+- Belgesi olmayan makine yalnızca usta anlatımıyla çalışabilir.
+
+## Adım adım teşhis
+
+- Sırayı model değil kod tutar: önce "belki arıza değildir" sınırı, sonra sökmeden bakılanlar, sonra
+  sökülenler. Aynı kolaylıkta ustanınki öne gelir, kılavuzla çelişen en sona kalır.
+- Sınır soru olarak yazılmaz, düz cümledir, düğmeleri "Sınırın içinde" ve "Sınırı aşıyor"dur. Model
+  soruyu bazen "aşmıyor mu?" diye kuruyordu, evet ile hayır karışıyordu.
+- Cevaplar Evet, Hayır, Bakamıyorum. Bakılmayan neden elenmiş sayılmaz, sonda "Bunlara bakılmadı"
+  diye gösterilir.
+- Belirti iki arızaya uyuyorsa tahmin edilmez, "Hangisi?" diye sorulur.
+- Denenmiş, üstte işe yaradığı gösterilen, güvenliğe aykırı, karşılaştırılmamış veya çözümü boş neden
+  sorulmaz. Kılavuzla uyumlu usta nedeni varsa kılavuzdaki aynı neden ikinci kez sorulmaz.
+- Çelişen çözüm bulunan neden olarak çıkınca da kırmızı kalır, kılavuzun sözü yanında durur.
+- Bütün nedenler elenirse "Kılavuzda başka ne var?" ile kılavuzun tamamı okunur.
+- Kayıttan sonra süre tek dokunuşla sorulur, isteğe bağlıdır. `/m/<makine>/ozet` son 30 günün
+  tekrar eden arızalarını ve sürelerini gösterir. Süre onarım süresidir, duruş süresi diye yazılmaz.
 
 ## Usta kaydı
 
@@ -53,16 +82,21 @@ yüz yüze ve gerçek telefonla gösterilecek.
 
 ## Demo akışı
 
+Hazırlık: Belgeler ekranında kılavuzun arızaları çıkarılır, her biri kılavuzun cümlesiyle
+karşılaştırılıp onaylanır.
+
 1. QR okutulur, presin sayfası açılır.
-2. Sohbete "Basınç yavaş düşüyor" yazılır.
-3. Liste gelir: önce güvenlik, sonra kontroller. Kaynağa dokununca orijinal sayfa açılır.
-4. İşe yarayan adıma dokunulur, kayıt biter. "Geri al" vardır.
+2. Sohbete "Basınç düşüyor" yazılır, sistem "Hangisi?" diye sorar, "yavaş" seçilir.
+3. Önce güvenlik kartı, sonra sorular gelir. Kaynağa dokununca orijinal sayfa açılır.
+4. Neden bulunur, "İşe yaradı"ya dokunulur, süre seçilir. "Geri al" vardır.
 5. İkinci telefondan aynı sorun sorulur, usta kaydı güvenlikten hemen sonra çıkar.
 6. "Başka bir şey yaptım" ile kılavuza aykırı bir kayıt girilir, uyarı görünür.
 7. "Plaka ısınmıyor" sorulur, sistem "bulamadım" der.
+8. Kılavuzu olmayan makinede (`/m/capak-1`) usta bir arıza anlatır, sohbet onu hemen sorar.
+9. Müdüre özet ekranı gösterilir.
 
-İlk demoda yok: kalıp ayarı, ses kaydı saklama, çevrimdışı kullanım, kullanıcı hesabı, belge
-yükleme. Girişte yalnızca ortak bir şifre var, telefon onu bir ay hatırlar.
+İlk demoda yok: kalıp ayarı, ses kaydı saklama, çevrimdışı kullanım, kullanıcı hesabı. Girişte
+yalnızca ortak bir şifre var, telefon onu bir ay hatırlar.
 Şimdilik kapsam dışı: PLC, ERP, arıza tahmini, kullanıcı rolleri.
 
 ## Belge
@@ -74,6 +108,10 @@ Basılı sayfa numarası PDF sayfasıyla aynı. Elle pompalanan, ısıtmasız la
 Motorlu ve ısıtmalı bir pres kılavuzu bulunursa bunun yerine geçecek.
 
 Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
+
+Dosya bu yerdeyse açılışta Pres 3'e örnek belge olarak eklenir. Silinirse sunucu yeniden
+başlayınca geri gelir. Diğer belgeler Belgeler ekranından yüklenir ve veritabanında durur: yazısı
+seçilebilen PDF, en çok 25 MB, makine başına toplam 400.000 karakter.
 
 ## Teknoloji
 
@@ -98,10 +136,18 @@ Kılavuz İngilizce. Türkçe adımın yanında orijinal cümle de gösterilir.
   veritabanından çekilip aynı isteğe eklenir. Model yalnızca aynı arızayı anlatanların
   numarasını seçer, ekrandaki metin veritabanından gelir. Soruyla aynı kelimelerle yazılmış
   kayıtları kod eşleştirir ve modele göstermez, çünkü model onları görünce diğerlerini atlıyor.
-- Her mesaj iki istektir. `conversation.py` kılavuzsuz küçük bir istekle mesajın türünü ve tek başına
+- Arıza haritada varsa mesaj tek istektir: `conversation.py` arızayı eşleştirir, soruları kod sorar.
+  Cümle haritadakiyle aynıysa ("Hangisi?" seçenekleri gibi) ve başka sözle yazılmış bir kayıt
+  kalmadıysa hiç istek yapılmaz. Google yanıt vermezse de aynı cümleli arıza açılır.
+  Yoksa iki istektir. `conversation.py` kılavuzsuz küçük bir istekle mesajın türünü ve tek başına
   anlaşılan hâlini çıkarır (1-6 sn). Sonra arızayı `answer.py`, diğer soruları `info.py` kılavuzdan
   cevaplar. Tek istemde birleştirmek denendi: 18. sayfadaki deneme 12'de 11'den 1'e düştü. Arıza
   istemine yeni kural eklemeden önce bu ölçüm tekrarlanır.
+- Türkçe metni `proofread.py` alıntıyla karşılaştırır: sayıyı ve ters anlamı ("aç" ile "kapat",
+  "sık" ile "gevşet") kod, geri kalanını ikinci bir istek denetler.
+  Alıntının gerçek olması Türkçesinin doğru olduğunu göstermez: model bir kez "close the press"
+  yerine "presi kapat" yazdı. Canlı cevapta istek 8 saniyede bitmezse yalnızca kodun denetimi yapılır.
+- Denetime neden, soru ve çözüm birlikte verilir. Ayrı ayrı verince doğru olanı bozuyordu.
 - İşe yaradığı üstte gösterilen adım, kontrol listesinde tekrarlanmaz.
 - Kayıtları küçük bir dil modeliyle eşleştirmek denendi, tek başına yetmedi. Kendi yazdığımız 35
   Türkçe arıza cümlesinde en yakın cümle, MiniLM'de %69, e5-small'da %51 oranında aynı arızaydı.
@@ -129,6 +175,10 @@ kullanılmayacak. Beş soruluk ekransız denemede, ücretsiz katmanda ölçüld�
   önce ilgili bölümler yazdırılınca, "Basınç yavaş düşüyor" sorusunda 18. sayfadaki ölçülebilir
   deneme (10 dakikada en çok 800 lb) 6 denemede 1'den 44 denemede 40'a çıktı. Adımları bölümlerin
   içine yazdırmak denendi, daha kötüydü.
+- Harita aynı kılavuzdan art arda çıkarıldı: her seferinde 5-7 arıza ve 15-17 neden geldi, arıza
+  tablosunun hiçbir nedeni eksik kalmadı. Süre 20-35 sn. Kendi yazdığımız 12 cümlenin 11 veya 12'si
+  doğru arızayla eşleşti, kaçan cümle canlı cevaba düşer (`trial_map.py`).
+- Çeviri denetimi, bilerek bozulmuş satırlı 7 örneğin 7'sini doğru ayırdı. Örnekleri biz yazdık.
 - **Bilinen eksik:** O deneme yaklaşık her on cevaptan birinde hâlâ gelmiyor.
 
 ## Yapım sırası ve commit planı
@@ -162,7 +212,12 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(web): çelişki uyarısı`
 - [x] `feat: cevapsız soruyu ustaya sorulacaklara ekle`
 
-**5. QR ve prova**
+**5. Harita ve teşhis**
+- [x] `feat(backend): belgeden ve usta anlatımından arıza haritası`
+- [x] `feat(web): adım adım teşhis, belge yükleme, usta anlatımı ve özet`
+- [x] `docs: harita ve teşhis kuralları, ölçümler`
+
+**6. QR ve prova**
 - [x] `feat(web): makine QR kodu`
 - [x] `feat: uygulamayı ortak şifreyle koru`
 - [x] `build: tek uygulama olarak çalıştır`
@@ -208,6 +263,9 @@ kapıdan sunar.
   `.venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium`
 - Kayıt ile kılavuz karşılaştırmasını dene (gerçek API çağrısı):
   `.venv/bin/python trial_review.py gemini-3.5-flash-lite`
+- Harita, belirti eşleştirme ve çeviri denetimi sınavı (gerçek API çağrısı):
+  `.venv/bin/python trial_map.py gemini-3.5-flash-lite`
+- Sınavlar arasında bir dakika bekle, ücretsiz katmanın istek sınırı doluyor.
 
 `web` klasöründe (sunucu açıkken):
 

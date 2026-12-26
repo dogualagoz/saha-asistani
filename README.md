@@ -1,14 +1,19 @@
 # Saha Asistanı
 
-Bakım teknisyeni makinenin QR kodunu okutur, sorununu Türkçe sorar ve kaynağı görünen kısa
-bir kontrol listesi alır. İşe yarayan adıma dokununca kayıt oluşur, aynı sorun tekrar
+Bakım teknisyeni makinenin QR kodunu okutur ve sorununu Türkçe sorar. Sistem nedeni adım adım,
+kaynağını göstererek buldurur. İşe yarayan adıma dokununca kayıt oluşur, aynı sorun tekrar
 sorulunca bu kayıt da kaynak olarak çıkar.
 
-Şu an soru sorulabiliyor, kaynaklı kontrol listesi ve işaretli kılavuz sayfası görülebiliyor.
-İşe yarayan adım tek dokunuşla kaydediliyor ve aynı arıza tekrar sorulunca usta kaydı olarak
-çıkıyor. Ustanın kendi yazdığı adım kılavuzla karşılaştırılıyor, çelişki varsa ikisi yan yana
-gösteriliyor. Cevabı bulunamayan sorular ustaya sorulacaklar listesine düşüyor. Şimdilik kendi
-bilgisayarında çalışıyor, internette yayında değil. Kararlar, kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
+- **Belge yükleme:** PDF kılavuz yüklenir, içindeki arızalar, nedenleri ve çözümleri listeye
+  çevrilir. Bir insan onaylayınca kullanılır.
+- **Usta anlatımı:** Kılavuzu olmayan makinede usta arızayı kendi sözleriyle anlatır, liste ondan çıkar.
+- **Adım adım teşhis:** Sorular kolaydan zora sorulur, her birinin kaynağı görünür. Bakılmayan neden
+  elenmiş sayılmaz.
+- **Çelişki uyarısı:** Ustanın sözü kılavuzla karşılaştırılır, çelişirse ikisi yan yana gösterilir.
+- **Bulamadım:** Kaynak yoksa tahmin yürütülmez, soru ustaya sorulacaklar listesine düşer.
+- **Özet:** Tekrar eden arızalar ve ne kadar sürdükleri.
+
+Şimdilik kendi bilgisayarında çalışıyor, internette yayında değil. Kararlar, kurallar, model ölçümleri ve yapım sırası [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Çalıştırma
 
@@ -52,15 +57,18 @@ Kod yazarken iki sunucuyu ayrı açmak daha rahattır, değişiklikler hemen gö
 `http://localhost:5173/m/pres-3`.
 
 Ekransız denemeler gerçek Gemini API çağrısı yapar. İlki modelleri aynı sorularla karşılaştırır,
-ikincisi usta kaydı ile kılavuz karşılaştırmasını dener. `backend` klasöründe:
+ikincisi usta kaydı ile kılavuz karşılaştırmasını, üçüncüsü belgeden arıza çıkarmayı ve çeviri
+denetimini dener. `backend` klasöründe:
 
 ```bash
 .venv/bin/python trial.py gemini-3.5-flash-lite gemini-helium
 .venv/bin/python trial_review.py gemini-3.5-flash-lite
+.venv/bin/python trial_map.py gemini-3.5-flash-lite
 ```
 
 ## Belge
 
 Carver, Inc. kılavuzu telifli olduğu için repoda yok. [NIST sayfasından](https://www.nist.gov/document/carver-c-and-mini-c-press-io-manual-152025rev-9)
-indirip `belgeler/carver-12-25-ton.pdf` adıyla kaydet. Dosya yoksa kılavuzu okuyan testler
-atlanır, sunucu ve ekransız deneme çalışmaz.
+indirip `belgeler/carver-12-25-ton.pdf` adıyla kaydet, açılışta Pres 3'e örnek belge olarak eklenir.
+Dosya yoksa kılavuzu okuyan testler atlanır, ekransız denemeler çalışmaz. Başka kılavuzlar
+uygulamadaki Belgeler ekranından yüklenir.
