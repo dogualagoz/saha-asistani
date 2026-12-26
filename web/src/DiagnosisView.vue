@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ManualSays from './ManualSays.vue'
 import StepSources from './StepSources.vue'
@@ -20,6 +20,14 @@ const told = computed(() => cause.value?.sources[0]?.page === null)
 const conflicts = computed(() => cause.value?.relation === 'conflicts')
 const left = computed(() => props.diagnosis.causes.length - progress.value.ruledOut.length)
 
+const section = ref<HTMLElement>()
+
+/** Sıradaki soru ve kayıttan sonraki süre sorusu yazı kutusunun altında kalmasın. */
+watch([results, () => props.closed], async () => {
+  await nextTick()
+  section.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+})
+
 const answer = (result: Result) => (results.value = [...results.value, result])
 const back = () => (results.value = results.value.slice(0, -1))
 
@@ -31,7 +39,7 @@ const change = (from: Result, to: Result, target: Cause) => {
 </script>
 
 <template>
-  <section class="diagnosis">
+  <section ref="section" class="diagnosis">
     <div class="head">
       <h3 class="heading">Adım adım bulalım</h3>
       <p v-if="found" class="soft">Neden bulundu</p>
@@ -129,6 +137,9 @@ const change = (from: Result, to: Result, target: Cause) => {
 .diagnosis {
   display: grid;
   gap: 0.75rem;
+  /* Üstte başlık çubuğu, altta yazı kutusu durur */
+  scroll-margin: calc(var(--bar-height) + 1rem + env(safe-area-inset-top)) 0
+    calc(6rem + env(safe-area-inset-bottom));
 }
 
 .head {
