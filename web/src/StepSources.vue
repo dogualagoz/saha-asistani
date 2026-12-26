@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { citationsOf, type Citation, type Step } from './api'
 
-const props = defineProps<{ step: Step }>()
+/** quotes: kaynağın kendi cümlesi de yazılır, onaylayan kişi çeviriyi karşılaştırır. */
+const props = defineProps<{ step: Step; quotes?: boolean }>()
 defineEmits<{ open: [citation: Citation] }>()
 
 const citations = computed(() => citationsOf(props.step))
@@ -12,15 +13,15 @@ const general = computed(() => props.step.sources.filter((source) => source.page
 
 <template>
   <div class="sources">
-    <button
-      v-for="citation in citations"
-      :key="citation.page"
-      type="button"
-      @click="$emit('open', citation)"
-    >
-      <AppIcon name="page" />{{ citation.label }}, s. {{ citation.page }}
-    </button>
-    <span v-for="source in general" :key="source.label">Kaynak: {{ source.label }}</span>
+    <template v-for="citation in citations" :key="`${citation.document}/${citation.page}`">
+      <p v-if="quotes">{{ citation.quotes.join(' ') }}</p>
+      <button type="button" @click="$emit('open', citation)">
+        <AppIcon name="page" />{{ citation.label }}, s.&nbsp;{{ citation.page }}
+      </button>
+    </template>
+    <span v-for="source in general" :key="source.quote">
+      {{ source.quote ? `Usta anlatımı: “${source.quote}”` : `Kaynak: ${source.label}` }}
+    </span>
   </div>
 </template>
 
@@ -31,6 +32,18 @@ const general = computed(() => props.step.sources.filter((source) => source.page
   gap: 0 1rem;
   color: var(--accent);
   font-size: 0.9375rem;
+}
+
+p {
+  width: 100%;
+  padding-top: 0.25rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+span {
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
 }
 
 button {

@@ -2,13 +2,23 @@
 import { onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ChatView from './ChatView.vue'
+import DocumentsView from './DocumentsView.vue'
+import ExpertView from './ExpertView.vue'
 import LoginForm from './LoginForm.vue'
 import ManualSheet from './ManualSheet.vue'
 import OpenQuestions from './OpenQuestions.vue'
 import QrLabel from './QrLabel.vue'
+import SummaryView from './SummaryView.vue'
 import { fetchMachine, LoginRequired, type Citation, type Machine } from './api'
 
-// QR kod /m/<makine> adresini açar. /sorular ustaya sorulacakları, /qr basılacak etiketi gösterir.
+// QR kod /m/<makine> adresini açar, o adres sohbettir. Öbür ekranlar /m/<makine>/<ekran> adresindedir.
+const SCREENS = [
+  ['belgeler', 'Belgeler'],
+  ['usta', 'Usta anlatsın'],
+  ['sorular', 'Ustaya sorulacaklar'],
+  ['ozet', 'Özet'],
+  ['qr', 'QR etiketi'],
+]
 const [, machineId = '', view] = location.pathname.match(/^\/m\/([^/]+)(?:\/([^/]+))?/) ?? []
 
 const machine = ref<Machine>()
@@ -35,24 +45,28 @@ async function openMachine() {
 <template>
   <header v-if="machine" class="bar screen-only">
     <div class="bar-content">
-      <a v-if="view" class="back" :href="`/m/${machineId}`" aria-label="Sohbete dön">
+      <a v-if="view" class="icon back" :href="`/m/${machineId}`" aria-label="Sohbete dön">
         <AppIcon name="back" />
       </a>
       <div class="machine">
-        <h1>
-          {{ machine.name }}
-          <span v-if="machine.is_sample" class="sample">Örnek veri</span>
-        </h1>
-        <p>{{ machine.model }}</p>
+        <h1>{{ machine.name }}</h1>
+        <p><span v-if="machine.is_sample" class="sample">Örnek veri</span>{{ machine.model }}</p>
       </div>
       <button
         v-if="chat?.started"
         type="button"
         class="button button--small"
+        aria-label="Yeni sohbet"
         @click="chat.startOver()"
       >
-        Yeni sohbet
+        Yeni
       </button>
+      <button type="button" class="icon" popovertarget="menu" aria-label="Menü">
+        <AppIcon name="menu" />
+      </button>
+      <nav id="menu" popover>
+        <a v-for="[path, label] in SCREENS" :key="path" :href="`/m/${machineId}/${path}`">{{ label }}</a>
+      </nav>
     </div>
   </header>
 
@@ -61,7 +75,8 @@ async function openMachine() {
       <h1 class="title">Saha Asistanı</h1>
       <p class="soft">Makinenin üstündeki QR kodu telefonunun kamerasıyla okut.</p>
       <div class="buttons">
-        <a class="button button--primary" href="/m/pres-3">Örnek makineyi aç</a>
+        <a class="button button--primary" href="/m/pres-3">Örnek presi aç</a>
+        <a class="button" href="/m/capak-1">Kılavuzu olmayan örnek makineyi aç</a>
         <a class="button button--quiet" href="/m/pres-3/qr">QR etiketini yazdır</a>
       </div>
     </section>
@@ -76,8 +91,25 @@ async function openMachine() {
         :machine-id="machineId"
         @open="openCitation = $event"
       />
+      <DocumentsView
+        v-else-if="view === 'belgeler'"
+        :machine-id="machineId"
+        @open="openCitation = $event"
+      />
+      <ExpertView
+        v-else-if="view === 'usta'"
+        :machine-id="machineId"
+        @open="openCitation = $event"
+      />
+      <SummaryView v-else-if="view === 'ozet'" :machine-id="machineId" />
       <QrLabel v-else-if="view === 'qr'" :machine="machine" />
-      <ChatView v-else ref="chat" :machine-id="machineId" @open="openCitation = $event" />
+      <ChatView
+        v-else
+        ref="chat"
+        :machine-id="machineId"
+        :examples="machine.examples"
+        @open="openCitation = $event"
+      />
     </template>
   </main>
 
@@ -104,23 +136,58 @@ async function openMachine() {
   padding: 0 1.25rem;
 }
 
-.back {
+.icon {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 48px;
   height: 48px;
-  margin: 0 -0.5rem 0 -0.875rem;
+  margin-right: -0.875rem;
+  padding: 0;
+  border: 0;
   border-radius: 12px;
+  background: transparent;
   color: var(--ink);
 }
 
-.back:active {
+.back {
+  margin: 0 -0.5rem 0 -0.875rem;
+}
+
+.icon:active {
   background: var(--surface);
 }
 
-.back svg {
+.icon svg {
   width: 1.5rem;
   height: 1.5rem;
+}
+
+#menu {
+  position: fixed;
+  inset: calc(var(--bar-height) + env(safe-area-inset-top) + 0.25rem) 0.75rem auto auto;
+  width: 16rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+#menu a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 0.875rem;
+  border-radius: 10px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#menu a:active {
+  background: var(--surface);
 }
 
 .machine {
@@ -128,32 +195,33 @@ async function openMachine() {
   min-width: 0;
 }
 
+.machine h1,
+.machine p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .machine h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.3;
 }
 
 .machine p {
-  overflow: hidden;
   color: var(--ink-soft);
-  font-size: 0.875rem;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .sample {
-  padding: 0.0625rem 0.5rem;
+  margin-right: 0.25rem;
+  padding: 0.0625rem 0.375rem;
   border-radius: 999px;
   background: var(--surface);
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: 0.75rem;
   font-weight: 600;
-  white-space: nowrap;
 }
 
 main {

@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import DiagnosisView from './DiagnosisView.vue'
 import ManualSays from './ManualSays.vue'
 import OwnRecord from './OwnRecord.vue'
 import OwnStepForm from './OwnStepForm.vue'
 import RecordButton from './RecordButton.vue'
 import StepSources from './StepSources.vue'
 import { RELATION_LABEL, saveRecord, type Answer, type Citation, type NewRecord } from './api'
-import type { Saved } from './conversation'
+import type { Result, Saved } from './conversation'
 
 const props = defineProps<{ answer: Answer; questionsUrl: string }>()
-defineEmits<{ open: [citation: Citation] }>()
+defineEmits<{ open: [citation: Citation]; ask: [text: string]; exhausted: [] }>()
 
 const saved = defineModel<Saved>('saved')
+const results = defineModel<Result[]>('results')
 const saving = ref(false)
 const error = ref('')
 const numbered = computed(() => props.answer.intent === 'job' && props.answer.info.length > 1)
@@ -20,8 +22,15 @@ const numbered = computed(() => props.answer.intent === 'job' && props.answer.in
 const canRecord = computed(
   () => props.answer.question_id && (props.answer.intent === 'fault' || !props.answer.found),
 )
+// Başka bir adım işe yaradıysa kalan nedenler sorulmaz.
+const diagnosis = computed(() =>
+  saved.value && saved.value.cause_index === undefined ? null : props.answer.diagnosis,
+)
 const ownRecord = computed(
-  () => saved.value?.check_index === undefined && saved.value?.past_fix_index === undefined,
+  () =>
+    saved.value?.cause_index === undefined &&
+    saved.value?.check_index === undefined &&
+    saved.value?.past_fix_index === undefined,
 )
 
 async function save(record: NewRecord) {
@@ -43,6 +52,21 @@ async function save(record: NewRecord) {
   <p v-if="answer.intent === 'other' && !answer.found">
     Makinede ne olduğunu ya da neyi merak ettiğini yaz, kılavuza ve usta kayıtlarına bakayım.
   </p>
+
+  <section v-if="answer.choices.length">
+    <h3 class="heading">Hangisi?</h3>
+    <div class="choices">
+      <button
+        v-for="choice in answer.choices"
+        :key="choice"
+        type="button"
+        class="chip"
+        @click="$emit('ask', choice)"
+      >
+        {{ choice }}
+      </button>
+    </div>
+  </section>
 
   <section v-if="answer.safety.length" class="safety">
     <h3 class="heading"><AppIcon name="warning" />Önce güvenlik</h3>
@@ -112,7 +136,26 @@ async function save(record: NewRecord) {
     Bu arıza bu makinede daha önce {{ answer.unsolved_count }} kez kaydedildi, çözümü yazılmadı.
   </p>
 
-  <section v-if="answer.checks.length">
+  <DiagnosisView
+    v-if="diagnosis"
+    v-model:results="results"
+    :diagnosis="diagnosis"
+    :closed="saved !== undefined"
+    @open="$emit('open', $event)"
+    @exhausted="$emit('exhausted')"
+  >
+    <template #found="{ index }">
+      <RecordButton
+        v-if="!saved || saved.cause_index === index"
+        :saved-id="saved?.id"
+        :disabled="saving"
+        @save="save({ cause_index: index })"
+        @undone="saved = undefined"
+      />
+    </template>
+  </DiagnosisView>
+
+  <section v-else-if="answer.checks.length">
     <h3 class="heading">Sırayla kontrol et</h3>
     <ol class="rows">
       <li v-for="(step, index) in answer.checks" :key="step.text" class="numbered">
@@ -132,7 +175,14 @@ async function save(record: NewRecord) {
     </ol>
   </section>
 
-  <section v-else-if="answer.intent !== 'other' && (!answer.found || answer.nearest.length)">
+  <section
+    v-else-if="
+      answer.intent !== 'other' &&
+      !answer.choices.length &&
+      !answer.diagnosis &&
+      (!answer.found || answer.nearest.length)
+    "
+  >
     <h3 class="heading">{{ answer.found ? 'Kılavuzda cevabı yok' : 'Bulamadım' }}</h3>
     <p v-if="!answer.found" class="reason">
       Kılavuzda bunun cevabını bulamadım, tahmin yürütmüyorum. Soruyu
@@ -148,7 +198,7 @@ async function save(record: NewRecord) {
   </section>
 
   <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <OwnStepForm v-if="!saved && canRecord" :saving="saving" @save="save"><slot /></OwnStepForm>
+  <OwnStepForm v-if="!saved && canRecord && !answer.choices.length" :saving="saving" @save="save"><slot /></OwnStepForm>
   <OwnRecord
     v-else-if="saved && ownRecord"
     :id="saved.id"
@@ -233,6 +283,12 @@ async function save(record: NewRecord) {
   margin: 0.25rem 0 0.5rem;
   color: var(--ink-soft);
   font-size: 0.9375rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .actions {

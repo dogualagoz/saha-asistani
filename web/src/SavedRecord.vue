@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
-import { saveNote, undoRecord } from './api'
+import { duration, saveMinutes, saveNote, undoRecord } from './api'
 
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ undone: [] }>()
 
+const DURATIONS = [5, 15, 30, 60, 120, 240]
+
+const minutes = ref<number | null>(null)
 const note = ref('')
 const noteOpen = ref(false)
 const noteSaved = ref(false)
@@ -24,6 +27,15 @@ async function run(action: () => Promise<unknown>, done: () => void) {
   } finally {
     busy.value = false
   }
+}
+
+/** Seçili süreye yeniden dokununca silinir. */
+function setMinutes(value: number) {
+  const next = minutes.value === value ? null : value
+  return run(
+    () => saveMinutes(props.id, next),
+    () => (minutes.value = next),
+  )
 }
 
 const undo = () => run(() => undoRecord(props.id), () => emit('undone'))
@@ -45,6 +57,20 @@ const addNote = () =>
         {{ noteSaved ? 'Notu değiştir' : 'Not ekle' }}
       </button>
       <button type="button" :disabled="busy" @click="undo">Geri al</button>
+    </div>
+    <div class="durations" role="group" aria-label="Kaç dakika sürdü">
+      <p class="soft">Ne kadar sürdü?</p>
+      <button
+        v-for="value in DURATIONS"
+        :key="value"
+        type="button"
+        class="chip"
+        :aria-pressed="minutes === value"
+        :disabled="busy"
+        @click="setMinutes(value)"
+      >
+        {{ duration(value) }}
+      </button>
     </div>
     <form v-if="noteOpen" @submit.prevent="addNote">
       <label :for="`note-${id}`">Not</label>
@@ -84,6 +110,28 @@ const addNote = () =>
   border: 0;
   background: transparent;
   color: var(--ink);
+}
+
+.durations {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.durations p {
+  grid-column: 1 / -1;
+  font-size: 0.9375rem;
+}
+
+.chip {
+  justify-content: center;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 form {

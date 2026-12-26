@@ -38,7 +38,7 @@ const goBack = () => history.back()
 <template>
   <dialog ref="dialog" aria-labelledby="manual-title" @cancel.prevent="goBack">
     <header>
-      <h2 id="manual-title" class="heading">{{ citation.label }}, s. {{ citation.page }}</h2>
+      <h2 id="manual-title" class="heading">{{ citation.label }}, s.&nbsp;{{ citation.page }}</h2>
       <button type="button" class="button button--small" @click="goBack">
         <AppIcon name="close" />Kapat
       </button>

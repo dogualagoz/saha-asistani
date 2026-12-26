@@ -5,10 +5,9 @@ import AppIcon from './AppIcon.vue'
 import { askQuestion, fetchOpenQuestions, type Citation } from './api'
 import { loadTurns, previousQuestionId, storeTurns, type Turn } from './conversation'
 
-const props = defineProps<{ machineId: string }>()
+const props = defineProps<{ machineId: string; examples: string[] }>()
 defineEmits<{ open: [citation: Citation] }>()
 
-const EXAMPLES = ['Basınç yavaş düşüyor', 'Pompalıyorum, basınç oluşmuyor', 'Yağ nasıl eklenir?']
 const NOT_HELPED = 'Bunların hiçbiri işe yaramadı'
 
 const turns = ref<Turn[]>(loadTurns(props.machineId))
@@ -97,6 +96,9 @@ defineExpose({ started, startOver })
     <section v-if="!started" class="welcome">
       <h2 class="title">Sorun ne?</h2>
       <p class="soft">Kılavuzda ve bu makinedeki usta kayıtlarında arar, kaynağını gösteririm.</p>
+      <a v-if="!examples.length" class="chip" :href="`/m/${machineId}/usta`">
+        Ustası önce arızaları anlatsın
+      </a>
       <a v-if="openCount" class="chip" :href="`/m/${machineId}/sorular`">
         Ustaya sorulacaklar<span class="count">{{ openCount }}</span>
       </a>
@@ -112,9 +114,12 @@ defineExpose({ started, startOver })
         <AnswerView
           v-else-if="turn.answer"
           v-model:saved="turn.saved"
+          v-model:results="turn.results"
           :answer="turn.answer"
           :questions-url="`/m/${machineId}/sorular`"
           @open="$emit('open', $event)"
+          @ask="ask"
+          @exhausted="ask(NOT_HELPED)"
         >
           <button
             v-if="turn.answer.checks.length && index === turns.length - 1"
@@ -126,7 +131,7 @@ defineExpose({ started, startOver })
           </button>
         </AnswerView>
         <p v-else class="waiting" role="status">
-          <span class="dots" aria-hidden="true"><i /><i /><i /></span>Kılavuz okunuyor
+          <span class="dots" aria-hidden="true"><i /><i /><i /></span>Kaynaklara bakıyorum
         </p>
       </article>
     </div>
@@ -134,7 +139,7 @@ defineExpose({ started, startOver })
     <form class="dock" @submit.prevent="ask(message)">
       <template v-if="!started">
         <button
-          v-for="example in EXAMPLES"
+          v-for="example in examples"
           :key="example"
           type="button"
           class="chip"
