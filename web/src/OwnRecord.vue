@@ -29,8 +29,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="own">
-    <p>{{ text ?? 'Arıza kaydedildi, çözümü yazılmadı.' }}</p>
+  <section class="own frame">
+    <p class="step">{{ text ?? 'Arıza kaydedildi, çözümü yazılmadı.' }}</p>
     <SavedRecord :id="id" @undone="$emit('undone')" />
     <div v-if="text" role="status">
       <p v-if="!review" class="soft">Kılavuzla karşılaştırılıyor</p>
@@ -46,19 +46,34 @@ onMounted(async () => {
 .own {
   display: grid;
   gap: 0.75rem;
+  padding: 1rem;
   overflow-wrap: anywhere;
 }
 
+.step {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.result {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
 .supports {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
 .conflicts,
 .unsafe {
+  border-color: var(--alarm-line);
+  background: var(--alarm-soft);
   color: var(--alarm);
-}
-
-.result {
-  font-weight: 600;
 }
 </style>

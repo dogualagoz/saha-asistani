@@ -9,6 +9,7 @@ const error = ref('')
 
 const sum = (values: (number | null)[]) => values.reduce<number>((a, b) => a + (b ?? 0), 0)
 const count = computed(() => sum(summary.value?.faults.map((fault) => fault.count) ?? []))
+const most = computed(() => Math.max(...(summary.value?.faults.map((fault) => fault.count) ?? [1])))
 const timed = computed(() => sum(summary.value?.faults.map((fault) => fault.timed) ?? []))
 const total = computed(() => sum(summary.value?.faults.map((fault) => fault.total_minutes) ?? []))
 
@@ -28,7 +29,7 @@ onMounted(async () => {
     <template v-if="summary">
       <p class="soft">Son {{ summary.days }} günde kaydedilen arızalar</p>
 
-      <dl>
+      <dl class="frame">
         <div>
           <dt>Arıza</dt>
           <dd>{{ count }}</dd>
@@ -45,15 +46,18 @@ onMounted(async () => {
       <p v-if="count" class="soft note">Süre, {{ count }} kaydın {{ timed }} tanesinde yazılı.</p>
       <p v-else class="panel">Henüz kayıt yok. İşe yarayan adıma dokununca burada görünür.</p>
 
-      <div v-if="summary.faults.length">
-        <h3 class="heading">En çok tekrarlayan</h3>
+      <div v-if="summary.faults.length" class="frame">
+        <div class="frame-head">
+          <h3 class="heading">En çok tekrarlayan</h3>
+        </div>
         <ol class="rows">
           <li v-for="fault in summary.faults" :key="fault.text">
             <div class="line">
               <p class="fault">{{ fault.text }}</p>
-              <p class="times">{{ fault.count }} kez</p>
+              <p class="times mono">{{ fault.count }} kez</p>
             </div>
-            <p v-if="fault.average_minutes" class="soft">
+            <div class="share" aria-hidden="true"><i :style="{ width: `${(fault.count / most) * 100}%` }" /></div>
+            <p v-if="fault.average_minutes" class="soft mono">
               Ortalama {{ duration(fault.average_minutes) }}, toplam {{ duration(fault.total_minutes!) }}
             </p>
             <p v-if="fault.last_fix" class="soft">Son çözüm: {{ fault.last_fix }}</p>
@@ -80,9 +84,8 @@ section {
 
 dl {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 0.7fr 1fr 1.25fr;
   margin: 0;
-  border-block: 1px solid var(--line);
 }
 
 dl > div {
@@ -90,11 +93,7 @@ dl > div {
   flex-direction: column;
   justify-content: space-between;
   gap: 0.25rem;
-  padding: 0.875rem 0.75rem;
-}
-
-dl > div:first-child {
-  padding-left: 0;
+  padding: 0.875rem;
 }
 
 dl > div + div {
@@ -103,14 +102,16 @@ dl > div + div {
 
 dt {
   color: var(--ink-soft);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 dd {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  font-weight: 600;
   line-height: 1.2;
+  letter-spacing: -0.05em;
 }
 
 .note {
@@ -118,12 +119,23 @@ dd {
   font-size: 0.875rem;
 }
 
-li {
-  padding: 0.875rem 0;
+li .soft:not(.mono) {
+  font-size: 0.9375rem;
 }
 
-li .soft {
-  font-size: 0.9375rem;
+/* Kaç kez tekrarladığı, en çok tekrarlayana göre */
+.share {
+  height: 4px;
+  margin: 0.5rem 0;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.share i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
 }
 
 .line {
@@ -138,7 +150,8 @@ li .soft {
 }
 
 .times {
-  font-weight: 700;
+  padding-top: 0.125rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 </style>

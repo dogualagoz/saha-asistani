@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AnswerView from './AnswerView.vue'
 import AppIcon from './AppIcon.vue'
-import { askQuestion, fetchOpenQuestions, type Citation } from './api'
+import MachinePanel from './MachinePanel.vue'
+import { askQuestion, type Citation } from './api'
 import { loadTurns, previousQuestionId, storeTurns, type Turn } from './conversation'
 
 const props = defineProps<{ machineId: string; examples: string[] }>()
@@ -13,7 +14,6 @@ const NOT_HELPED = 'Bunların hiçbiri işe yaramadı'
 const turns = ref<Turn[]>(loadTurns(props.machineId))
 const message = ref('')
 const loading = ref(false)
-const openCount = ref(0)
 const field = ref<HTMLTextAreaElement>()
 const thread = ref<HTMLElement>()
 const started = computed(() => turns.value.length > 0)
@@ -22,7 +22,6 @@ let currentAsk = 0
 watch(turns, (value) => storeTurns(props.machineId, value), { deep: true })
 watch(message, () => nextTick(fitField))
 onMounted(() => {
-  countOpenQuestions()
   if (started.value) showLastTurn('instant')
 })
 
@@ -36,14 +35,6 @@ function fitField() {
 async function showLastTurn(behavior: ScrollBehavior) {
   await nextTick()
   thread.value?.lastElementChild?.scrollIntoView({ block: 'start', behavior })
-}
-
-async function countOpenQuestions() {
-  // Liste sorulamazsa soru sormak yine çalışmalı.
-  openCount.value = await fetchOpenQuestions(props.machineId).then(
-    (questions) => questions.length,
-    () => 0,
-  )
 }
 
 async function ask(text: string) {
@@ -85,7 +76,6 @@ function startOver() {
   turns.value = []
   message.value = ''
   window.scrollTo({ top: 0 })
-  countOpenQuestions()
 }
 
 defineExpose({ started, startOver })
@@ -96,11 +86,9 @@ defineExpose({ started, startOver })
     <section v-if="!started" class="welcome">
       <h2 class="title">Sorun ne?</h2>
       <p class="soft">Kılavuzda ve bu makinedeki usta kayıtlarında arar, kaynağını gösteririm.</p>
-      <a v-if="!examples.length" class="chip" :href="`/m/${machineId}/usta`">
-        Ustası önce arızaları anlatsın
-      </a>
-      <a v-if="openCount" class="chip" :href="`/m/${machineId}/sorular`">
-        Ustaya sorulacaklar<span class="count">{{ openCount }}</span>
+      <MachinePanel :machine-id="machineId" />
+      <a v-if="!examples.length" class="button" :href="`/m/${machineId}/usta`">
+        <AppIcon name="mic" />Ustası önce arızaları anlatsın
       </a>
     </section>
 
@@ -131,7 +119,7 @@ defineExpose({ started, startOver })
           </button>
         </AnswerView>
         <p v-else class="waiting" role="status">
-          <span class="dots" aria-hidden="true"><i /><i /><i /></span>Kaynaklara bakıyorum
+          <AppIcon name="page" />Kaynaklara bakıyorum<span class="dots" aria-hidden="true"><i /><i /><i /></span>
         </p>
       </article>
     </div>
@@ -142,10 +130,10 @@ defineExpose({ started, startOver })
           v-for="example in examples"
           :key="example"
           type="button"
-          class="chip"
+          class="chip example"
           @click="ask(example)"
         >
-          {{ example }}
+          {{ example }}<AppIcon name="next" />
         </button>
       </template>
       <div class="composer">
@@ -182,22 +170,27 @@ defineExpose({ started, startOver })
   display: grid;
   align-content: center;
   gap: 0.5rem;
-  max-width: 26rem;
-  margin: 0 auto;
-  padding: 2rem 1.25rem;
-  text-align: center;
+  padding: 1.5rem 1rem 1.25rem;
+}
+
+.welcome .frame {
+  margin-top: 1rem;
+}
+
+.welcome .button {
+  margin-top: 0.5rem;
 }
 
 .thread {
   flex: 1;
-  padding: 0 1.25rem;
+  padding: 0 1rem;
 }
 
 .turn {
   display: grid;
   align-content: start;
-  gap: 1.5rem;
-  padding: 1.25rem 0 1.5rem;
+  gap: 1rem;
+  padding: 1rem 0 1.5rem;
   scroll-margin-top: calc(var(--bar-height) + env(safe-area-inset-top));
 }
 
@@ -209,11 +202,11 @@ defineExpose({ started, startOver })
 .question {
   justify-self: end;
   max-width: 85%;
-  padding: 0.625rem 1rem;
-  border-radius: 20px 20px 6px 20px;
+  padding: 0.625rem 0.9375rem;
+  border-radius: 16px;
   background: var(--surface);
-  font-size: 1.0625rem;
-  font-weight: 400;
+  font-size: 1rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -221,17 +214,28 @@ defineExpose({ started, startOver })
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  min-height: 48px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.waiting svg {
   color: var(--ink-soft);
 }
 
 .dots {
   display: flex;
   gap: 0.25rem;
+  margin-left: auto;
 }
 
 .dots i {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   background: var(--accent);
   animation: pulse 0.6s ease-in-out infinite alternate;
@@ -261,20 +265,15 @@ defineExpose({ started, startOver })
   background: var(--page);
 }
 
-.welcome .chip {
-  justify-self: center;
-  margin-top: 0.75rem;
+.example {
+  justify-content: space-between;
+  width: 100%;
 }
 
-.count {
-  min-width: 1.5rem;
-  padding: 0 0.4375rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.8125rem;
-  line-height: 1.5rem;
-  text-align: center;
+.example svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--ink-soft);
 }
 
 /* Kayıt veya not yazılırken ekranda tek yazı kutusu kalır */
@@ -290,19 +289,21 @@ defineExpose({ started, startOver })
   margin-top: 0.25rem;
   padding: 0.25rem;
   border: 1px solid var(--field-line);
-  border-radius: 29px;
+  border-radius: 14px;
+  background: var(--page);
+  box-shadow: 0 8px 24px -12px rgb(13 17 23 / 22%);
 }
 
 .composer:focus-within {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  border-color: var(--ink);
+  outline: 1px solid var(--ink);
 }
 
 .composer textarea {
   flex: 1;
   min-width: 0;
   max-height: 9rem;
-  padding: 0.6875rem 0.25rem 0.6875rem 1rem;
+  padding: 0.75rem 0.25rem 0.75rem 0.75rem;
   border: 0;
   outline: 0;
   background: transparent;
@@ -321,8 +322,8 @@ defineExpose({ started, startOver })
   width: 48px;
   height: 48px;
   border: 0;
-  border-radius: 50%;
-  background: var(--accent);
+  border-radius: var(--radius-small);
+  background: var(--ink);
   color: #fff;
 }
 
@@ -333,6 +334,6 @@ defineExpose({ started, startOver })
 }
 
 .send:active:enabled {
-  filter: brightness(0.93);
+  filter: brightness(1.4);
 }
 </style>

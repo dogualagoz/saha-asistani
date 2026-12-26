@@ -25,7 +25,7 @@ const print = () => window.print()
       Bu kod yalnızca bu bilgisayarda açılır. Sayfayı telefonun da açabildiği adresten açıp öyle
       yazdır.
     </p>
-    <p class="address screen-only">{{ url }}</p>
+    <p class="address mono screen-only">{{ url }}</p>
     <button type="button" class="button button--primary screen-only" @click="print">Yazdır</button>
   </section>
 </template>
@@ -66,7 +66,6 @@ svg {
 
 .address {
   color: var(--ink-soft);
-  font-size: 0.9375rem;
   text-align: center;
   overflow-wrap: anywhere;
 }

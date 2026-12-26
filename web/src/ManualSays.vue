@@ -16,16 +16,16 @@ defineEmits<{ open: [citation: Citation] }>()
 
 <style scoped>
 .manual {
-  margin-top: 0.75rem;
-  padding: 0.75rem 0.875rem 0.125rem;
+  margin-top: 0.5rem;
+  padding: 0.625rem 0.875rem 0.125rem;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--page);
+  border-radius: var(--radius-small);
+  background: var(--raised);
 }
 
 h4 {
   color: var(--ink-soft);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 </style>

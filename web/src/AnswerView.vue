@@ -63,7 +63,7 @@ async function save(record: NewRecord) {
         class="chip"
         @click="$emit('ask', choice)"
       >
-        {{ choice }}
+        {{ choice }}<AppIcon name="next" />
       </button>
     </div>
   </section>
@@ -88,15 +88,17 @@ async function save(record: NewRecord) {
       >
         <p v-if="fix.relation === 'unsafe'" class="ban"><AppIcon name="warning" />Bunu yapma</p>
         <p class="step">{{ fix.text }}</p>
-        <p class="strength">Usta kaydı: bu makinede {{ fix.count }} kez yazıldı</p>
-        <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
+        <div class="proof">
+          <p class="mono">Usta kaydı: {{ fix.count }} kez yazıldı</p>
+          <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
+        </div>
         <ManualSays v-if="fix.manual" :step="fix.manual" @open="$emit('open', $event)" />
       </li>
     </ul>
   </section>
 
   <section v-if="answer.info.length">
-    <ol class="rows">
+    <ol class="rows frame">
       <li v-for="(step, index) in answer.info" :key="step.text" :class="{ numbered }">
         <span v-if="numbered" class="number" aria-hidden="true">{{ index + 1 }}</span>
         <p class="step">{{ step.text }}</p>
@@ -110,18 +112,27 @@ async function save(record: NewRecord) {
     </p>
   </section>
 
-  <section v-if="answer.past_fixes.length">
-    <h3 class="heading">Bu makinede işe yaradı</h3>
+  <section
+    v-if="answer.past_fixes.length"
+    :class="['frame', { worked: answer.past_fixes.some((fix) => fix.relation !== 'conflicts') }]"
+  >
+    <div class="frame-head">
+      <AppIcon name="check" />
+      <h3 class="heading">Bu makinede işe yaradı</h3>
+    </div>
     <ul class="rows">
       <li v-for="(fix, index) in answer.past_fixes" :key="fix.id">
         <p class="step">{{ fix.text }}</p>
-        <p class="strength">Usta kaydı: bu makinede {{ fix.count }} kez işe yaradı</p>
-        <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
+        <div class="proof">
+          <p class="mono">Usta kaydı: {{ fix.count }} kez işe yaradı</p>
+          <p :class="['relation', fix.relation]">{{ RELATION_LABEL[fix.relation] }}</p>
+        </div>
         <ManualSays v-if="fix.manual" :step="fix.manual" @open="$emit('open', $event)" />
         <div class="actions">
           <StepSources :step="fix" @open="$emit('open', $event)" />
           <RecordButton
             v-if="!saved || saved.past_fix_index === index"
+            :relation="fix.relation"
             :saved-id="saved?.id"
             :disabled="saving"
             @save="save({ past_fix_index: index })"
@@ -147,6 +158,7 @@ async function save(record: NewRecord) {
     <template #found="{ index }">
       <RecordButton
         v-if="!saved || saved.cause_index === index"
+        :relation="diagnosis.causes[index]?.relation"
         :saved-id="saved?.id"
         :disabled="saving"
         @save="save({ cause_index: index })"
@@ -155,8 +167,11 @@ async function save(record: NewRecord) {
     </template>
   </DiagnosisView>
 
-  <section v-else-if="answer.checks.length">
-    <h3 class="heading">Sırayla kontrol et</h3>
+  <section v-else-if="answer.checks.length" class="frame">
+    <div class="frame-head">
+      <h3 class="heading">Sırayla kontrol et</h3>
+      <p class="mono">{{ answer.checks.length }} adım</p>
+    </div>
     <ol class="rows">
       <li v-for="(step, index) in answer.checks" :key="step.text" class="numbered">
         <span class="number" aria-hidden="true">{{ index + 1 }}</span>
@@ -210,7 +225,8 @@ async function save(record: NewRecord) {
 
 <style scoped>
 .safety {
-  padding: 1rem 1.125rem;
+  padding: 0.875rem 1rem 0.5rem;
+  border: 1px solid var(--warning-line);
   border-radius: var(--radius);
   background: var(--warning);
 }
@@ -227,23 +243,38 @@ async function save(record: NewRecord) {
 }
 
 .safety li {
-  margin-top: 0.625rem;
+  margin-top: 0.5rem;
 }
 
 .safety li > p {
-  font-weight: 600;
+  font-size: 1.0625rem;
+  font-weight: 500;
 }
 
 .safety :deep(.sources) {
   color: var(--warning-ink);
 }
 
-.rows > li {
-  padding: 1rem 0 0.75rem;
+.safety :deep(.tag) {
+  border-color: var(--warning-line);
+  background: rgb(255 255 255 / 55%);
 }
 
-.rows > li:last-child {
-  padding-bottom: 0;
+.safety :deep(svg) {
+  color: inherit;
+}
+
+.worked .frame-head {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.worked {
+  border-color: var(--accent-line);
+}
+
+.worked .frame-head svg {
+  color: var(--accent);
 }
 
 .numbered {
@@ -252,43 +283,57 @@ async function save(record: NewRecord) {
   column-gap: 0.75rem;
 }
 
-/* Kaynağın simgesi numaranın, yazısı adımın altına hizalanır */
+/* Kaynak etiketi numaranın değil adımın altına hizalanır */
 .numbered .actions {
-  grid-column: 1 / -1;
-}
-
-.numbered :deep(.sources button) {
-  gap: 0.75rem;
-}
-
-.numbered :deep(.sources svg) {
-  width: 1.75rem;
+  grid-column: 2;
 }
 
 .number {
   display: grid;
   place-items: center;
   height: 1.75rem;
-  border-radius: 50%;
-  background: var(--surface);
-  font-size: 0.9375rem;
-  font-weight: 700;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--raised);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .step {
+  font-size: 1.0625rem;
   overflow-wrap: anywhere;
 }
 
-.strength {
-  margin: 0.25rem 0 0.5rem;
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  margin-top: 0.375rem;
+}
+
+.proof .mono {
   color: var(--ink-soft);
-  font-size: 0.9375rem;
 }
 
 .choices {
   display: grid;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  margin-top: 0.625rem;
+}
+
+.choices .chip {
+  justify-content: space-between;
+  min-height: 52px;
+  box-shadow: var(--shadow);
+  font-size: 1rem;
+}
+
+.choices svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--ink-soft);
 }
 
 .actions {
@@ -298,47 +343,49 @@ async function save(record: NewRecord) {
   justify-content: space-between;
   gap: 0 0.5rem;
   min-height: 48px;
-  margin-top: 0.375rem;
+  margin-top: 0.25rem;
+}
+
+.frame + .panel {
+  margin-top: 0.75rem;
 }
 
 .notes {
   display: grid;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 0.625rem;
 }
 
 .danger {
+  border-color: var(--alarm-line);
   background: var(--alarm-soft);
-}
-
-.danger .relation {
-  padding: 0;
-  background: none;
 }
 
 .ban {
   margin-bottom: 0.25rem;
   color: var(--alarm);
-  font-weight: 700;
-}
-
-.reason {
-  margin-top: 0.375rem;
-}
-
-.reason a {
-  color: var(--accent);
   font-weight: 600;
 }
 
+.reason {
+  margin-top: 0.25rem;
+}
+
+.reason a {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
 .nearest {
-  margin-top: 1rem;
+  margin-top: 0.875rem;
+  padding-bottom: 0.375rem;
 }
 
 h4 {
   margin-bottom: 0.25rem;
   color: var(--ink-soft);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 </style>

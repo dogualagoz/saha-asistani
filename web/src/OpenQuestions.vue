@@ -53,11 +53,11 @@ async function save(questionId: string, record: NewRecord) {
     </p>
     <p v-else-if="questions" class="intro soft">Cevap bekleyen soru yok.</p>
 
-    <ul v-if="questions?.length" class="rows">
+    <ul v-if="questions?.length" class="rows frame">
       <li v-for="question in questions" :key="question.question_id">
         <div>
           <h3 class="heading">{{ question.text }}</h3>
-          <p v-if="question.count > 1" class="soft">{{ question.count }} kez soruldu</p>
+          <p v-if="question.count > 1" class="soft mono">{{ question.count }} kez soruldu</p>
         </div>
         <OwnRecord
           v-if="saved.has(question.question_id)"
@@ -86,8 +86,8 @@ async function save(questionId: string, record: NewRecord) {
 
 li {
   display: grid;
-  gap: 0.875rem;
-  padding: 1.25rem 0;
+  gap: 0.75rem;
+  padding: 1rem;
 }
 
 h3 {

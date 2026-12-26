@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import AppIcon from './AppIcon.vue'
+import AppIcon, { type IconName } from './AppIcon.vue'
+import AppMark from './AppMark.vue'
 import ChatView from './ChatView.vue'
 import DocumentsView from './DocumentsView.vue'
 import ExpertView from './ExpertView.vue'
@@ -12,14 +13,15 @@ import SummaryView from './SummaryView.vue'
 import { fetchMachine, LoginRequired, type Citation, type Machine } from './api'
 
 // QR kod /m/<makine> adresini açar, o adres sohbettir. Öbür ekranlar /m/<makine>/<ekran> adresindedir.
-const SCREENS = [
-  ['belgeler', 'Belgeler'],
-  ['usta', 'Usta anlatsın'],
-  ['sorular', 'Ustaya sorulacaklar'],
-  ['ozet', 'Özet'],
-  ['qr', 'QR etiketi'],
+const SCREENS: [path: string, label: string, icon: IconName][] = [
+  ['belgeler', 'Belgeler', 'page'],
+  ['usta', 'Usta anlatsın', 'mic'],
+  ['sorular', 'Ustaya sorulacaklar', 'help'],
+  ['ozet', 'Özet', 'chart'],
+  ['qr', 'QR etiketi', 'qr'],
 ]
 const [, machineId = '', view] = location.pathname.match(/^\/m\/([^/]+)(?:\/([^/]+))?/) ?? []
+const screen = SCREENS.find(([path]) => path === view)?.[1] ?? 'Sohbet'
 
 const machine = ref<Machine>()
 const machineError = ref('')
@@ -48,30 +50,43 @@ async function openMachine() {
       <a v-if="view" class="icon back" :href="`/m/${machineId}`" aria-label="Sohbete dön">
         <AppIcon name="back" />
       </a>
+      <AppMark v-else />
       <div class="machine">
-        <h1>{{ machine.name }}</h1>
-        <p><span v-if="machine.is_sample" class="sample">Örnek veri</span>{{ machine.model }}</p>
+        <h1>
+          {{ machine.name }}<AppIcon name="next" /><span>{{ screen }}</span>
+        </h1>
+        <p class="mono">
+          <span v-if="machine.is_sample" class="sample">Örnek veri</span>{{ machine.model }}
+        </p>
       </div>
       <button
         v-if="chat?.started"
         type="button"
-        class="button button--small"
+        class="button button--small new"
         aria-label="Yeni sohbet"
         @click="chat.startOver()"
       >
-        Yeni
+        <AppIcon name="plus" />Yeni
       </button>
       <button type="button" class="icon" popovertarget="menu" aria-label="Menü">
         <AppIcon name="menu" />
       </button>
       <nav id="menu" popover>
-        <a v-for="[path, label] in SCREENS" :key="path" :href="`/m/${machineId}/${path}`">{{ label }}</a>
+        <a
+          v-for="[path, label, icon] in SCREENS"
+          :key="path"
+          :href="`/m/${machineId}/${path}`"
+          :aria-current="path === view ? 'page' : undefined"
+        >
+          <AppIcon :name="icon" />{{ label }}
+        </a>
       </nav>
     </div>
   </header>
 
   <main>
     <section v-if="!machineId" class="start">
+      <AppMark />
       <h1 class="title">Saha Asistanı</h1>
       <p class="soft">Makinenin üstündeki QR kodu telefonunun kamerasıyla okut.</p>
       <div class="buttons">
@@ -123,7 +138,9 @@ async function openMachine() {
   z-index: 1;
   padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid var(--line);
-  background: var(--page);
+  background: rgb(255 255 255 / 88%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
 .bar-content {
@@ -133,7 +150,7 @@ async function openMachine() {
   max-width: 44rem;
   height: var(--bar-height);
   margin: 0 auto;
-  padding: 0 1.25rem;
+  padding: 0 1rem;
 }
 
 .icon {
@@ -145,7 +162,7 @@ async function openMachine() {
   margin-right: -0.875rem;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-small);
   background: transparent;
   color: var(--ink);
 }
@@ -172,21 +189,30 @@ async function openMachine() {
   border-radius: var(--radius);
   background: var(--page);
   color: var(--ink);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  box-shadow:
+    0 1px 2px rgb(13 17 23 / 6%),
+    0 16px 40px -12px rgb(13 17 23 / 28%);
 }
 
 #menu a {
   display: flex;
   align-items: center;
-  min-height: 52px;
-  padding: 0 0.875rem;
-  border-radius: 10px;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0 0.75rem;
+  border-radius: 8px;
   color: inherit;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
-#menu a:active {
+#menu svg {
+  color: var(--ink-soft);
+}
+
+#menu a:active,
+#menu a[aria-current] {
   background: var(--surface);
 }
 
@@ -203,31 +229,62 @@ async function openMachine() {
 }
 
 .machine h1 {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.machine h1 svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0 0.25rem -0.125rem;
+  color: var(--ink-soft);
+}
+
+.machine h1 span {
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .machine p {
   color: var(--ink-soft);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
 .sample {
-  margin-right: 0.25rem;
-  padding: 0.0625rem 0.375rem;
-  border-radius: 999px;
-  background: var(--surface);
+  margin-right: 0.4375rem;
+  padding: 0 0.3125rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
   color: var(--ink);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
+}
+
+/* Görünen boyu 40 px, basılan alanı 48 px */
+.new {
+  position: relative;
+  gap: 0.25rem;
+  min-height: 40px;
+  padding: 0 0.75rem 0 0.5rem;
+}
+
+.new::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.new svg {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 main {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1.75rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
+  padding: 1.5rem 1rem calc(2rem + env(safe-area-inset-bottom));
 }
 
 /* Sohbet kendi boşluklarını verir, soru kutusu ekranın altına yapışır */
@@ -238,6 +295,12 @@ main:has(> .chat) {
 .start {
   max-width: 24rem;
   margin: 12vh auto 0;
+}
+
+.start > svg {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1.25rem;
 }
 
 .start > .soft {

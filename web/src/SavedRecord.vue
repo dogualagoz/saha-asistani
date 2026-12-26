@@ -64,7 +64,7 @@ const addNote = () =>
         v-for="value in DURATIONS"
         :key="value"
         type="button"
-        class="chip"
+        class="chip mono"
         :aria-pressed="minutes === value"
         :disabled="busy"
         @click="setMinutes(value)"
@@ -75,7 +75,7 @@ const addNote = () =>
     <form v-if="noteOpen" @submit.prevent="addNote">
       <label :for="`note-${id}`">Not</label>
       <textarea :id="`note-${id}`" v-model="note" class="field" rows="2" maxlength="500" />
-      <button class="button button--tonal" :disabled="busy">Notu kaydet</button>
+      <button class="button" :disabled="busy">Notu kaydet</button>
     </form>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </div>
@@ -89,8 +89,9 @@ const addNote = () =>
 .line {
   display: flex;
   align-items: center;
-  padding-left: 0.875rem;
-  border-radius: 12px;
+  padding-left: 0.75rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-small);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 0.9375rem;
@@ -110,6 +111,7 @@ const addNote = () =>
   border: 0;
   background: transparent;
   color: var(--ink);
+  font-weight: 500;
 }
 
 .durations {
@@ -126,12 +128,13 @@ const addNote = () =>
 
 .chip {
   justify-content: center;
+  font-size: 0.9375rem;
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 form {

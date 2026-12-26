@@ -38,8 +38,8 @@ const approve = () => {
   <details :open="open">
     <summary>
       <span class="symptom">{{ fault.symptom }}</span>
-      <span :class="['state', { approved: fault.approved }]">
-        <AppIcon v-if="fault.approved" name="check" />{{ fault.approved ? 'Onaylı' : 'Onay bekliyor' }}
+      <span :class="['relation', fault.approved ? 'supports' : 'waiting']">
+        {{ fault.approved ? 'Onaylı' : 'Onay bekliyor' }}
       </span>
       <AppIcon class="arrow" name="next" />
     </summary>
@@ -88,7 +88,7 @@ const approve = () => {
           <button type="button" class="button" @click="removing = false">Vazgeç</button>
           <button
             type="button"
-            class="button danger"
+            class="button button--danger"
             :disabled="busy"
             @click="run(() => deleteFault(fault.id))"
           >
@@ -131,27 +131,15 @@ summary::-webkit-details-marker {
   overflow-wrap: anywhere;
 }
 
-.state {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-  font-weight: 600;
+summary .relation {
   white-space: nowrap;
 }
 
-.state svg {
+.arrow {
   width: 1rem;
   height: 1rem;
-}
-
-.approved {
-  color: var(--accent);
-}
-
-.arrow {
   color: var(--ink-soft);
+  transition: transform 0.12s;
 }
 
 details[open] .arrow {
@@ -161,24 +149,32 @@ details[open] .arrow {
 .body {
   display: grid;
   gap: 0.75rem;
-  padding-bottom: 1.25rem;
+  padding-bottom: 1rem;
 }
 
 h4 {
   color: var(--ink-soft);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .warning {
-  padding: 0.75rem 1rem 0.25rem;
-  border-radius: var(--radius);
+  padding: 0.75rem 0.875rem 0.125rem;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-small);
   background: var(--warning);
 }
 
 .warning h4,
-.warning :deep(.sources) {
+.warning :deep(.sources),
+.warning :deep(blockquote) {
   color: var(--warning-ink);
+}
+
+.warning :deep(blockquote),
+.warning :deep(.tag) {
+  border-color: var(--warning-line);
+  background: rgb(255 255 255 / 55%);
 }
 
 li {
@@ -189,7 +185,7 @@ li {
   font-weight: 600;
 }
 
-.relation {
+ol .relation {
   margin-top: 0.375rem;
 }
 
@@ -197,11 +193,6 @@ label {
   display: block;
   margin: 0.375rem 0;
   color: var(--ink-soft);
-}
-
-.danger {
-  background: var(--alarm);
-  color: #fff;
 }
 
 .buttons {

@@ -116,9 +116,12 @@ seçilebilen PDF, en çok 25 MB, makine başına toplam 400.000 karakter.
 ## Teknoloji
 
 - Ön yüz: Vue 3, telefon tarayıcısında açılır.
-- Görünüm: soru kutusu altta duran sohbet düzeni, beyaz zemin, telefonun kendi yazı tipi, tek vurgu rengi, kutu yerine ince çizgi. Renkli
-  alan yalnızca anlam taşır: sarı güvenlik, kırmızı çelişki ve tehlike, yeşil kayıt. Düğmeler
-  eldivenle basılacak boyda (en az 48 px). Renkler ve ortak parçalar `web/src/style.css` içinde.
+- Görünüm: soru kutusu altta duran sohbet, beyaz zemin, siyah ana düğme, ince çerçeveli ve başlıklı
+  kutular. Metin telefonun kendi yazı tipiyle, teknik bilgi (kaynak, sayfa, süre, model) tek aralıklı
+  yazıyla yazılır, dışarıdan yazı tipi indirilmez. Renk yalnızca anlam taşır: yeşil işe yarayan ve
+  onaylanan, sarı güvenlik ve bekleyen, kırmızı çelişki ve tehlike. Kılavuzla çelişen kaydın düğmesi
+  yeşil olmaz. Düğmeler eldivenle basılacak boyda (en az 48 px). Renkler ve ortak parçalar
+  `web/src/style.css` içinde.
 - Arka uç: FastAPI. Vue'nun hazır dosyalarını da o sunar, tek uygulama yayınlanır.
 - Şifre: `backend/.env` içindeki `APP_PASSWORD`. Tanımlı değilse sunucu soru, kayıt ve kılavuz
   sayfası vermez. Şifre değişince açık oturumlar kapanır.
@@ -230,6 +233,7 @@ Her satır bir commit. İş ilerledikçe işaretlenir, plan değişirse burada d
 - [x] `feat(web): arayüzü sade bir düzenle baştan tasarla`
 - [x] `feat(backend): devam sorularını ve bilgi sorularını cevapla`
 - [x] `feat(web): ekranı sohbet düzenine çevir`
+- [x] `feat(web): arayüzü daha modern ve teknik bir görünüme geçir`
 - [ ] `fix: gerçek telefonla denemede çıkan sorunlar`, ardından `v0.1.0` etiketi
 
 Commit kuralları:

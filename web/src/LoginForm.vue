@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppMark from './AppMark.vue'
 import { ref } from 'vue'
 import { logIn } from './api'
 
@@ -26,6 +27,7 @@ async function submit() {
 
 <template>
   <form @submit.prevent="submit">
+    <AppMark />
     <h1 class="title">Saha Asistanı</h1>
     <label for="password" class="soft">Devam etmek için ortak şifreyi yaz.</label>
     <div class="password">
@@ -55,6 +57,12 @@ form {
   gap: 0.875rem;
 }
 
+svg {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.375rem;
+}
+
 label {
   margin-top: -0.375rem;
 }
@@ -74,7 +82,7 @@ label {
   padding: 0 1rem;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 600;
 }

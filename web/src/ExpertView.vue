@@ -74,8 +74,10 @@ async function tell() {
     </form>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <div v-if="waiting.length">
-      <h3 class="heading">Doğru anladım mı?</h3>
+    <div v-if="waiting.length" class="frame">
+      <div class="frame-head">
+        <h3 class="heading">Doğru anladım mı?</h3>
+      </div>
       <ul class="rows">
         <li v-for="fault in waiting" :key="fault.id">
           <FaultCard :fault="fault" open @open="$emit('open', $event)" @changed="load()" />
@@ -83,8 +85,11 @@ async function tell() {
       </ul>
     </div>
 
-    <div v-if="approved.length">
-      <h3 class="heading">Ustanın anlattıkları</h3>
+    <div v-if="approved.length" class="frame">
+      <div class="frame-head">
+        <h3 class="heading">Ustanın anlattıkları</h3>
+        <p class="mono">{{ approved.length }} arıza</p>
+      </div>
       <ul class="rows">
         <li v-for="fault in approved" :key="fault.id">
           <FaultCard :fault="fault" @open="$emit('open', $event)" @changed="load()" />
@@ -101,7 +106,11 @@ form {
   gap: 1rem;
 }
 
-section {
-  gap: 1.25rem;
+.title + .soft {
+  margin-top: -0.5rem;
+}
+
+.frame > .rows > li {
+  padding: 0 1rem;
 }
 </style>

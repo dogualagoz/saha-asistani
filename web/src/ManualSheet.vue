@@ -38,7 +38,7 @@ const goBack = () => history.back()
 <template>
   <dialog ref="dialog" aria-labelledby="manual-title" @cancel.prevent="goBack">
     <header>
-      <h2 id="manual-title" class="heading">{{ citation.label }}, s.&nbsp;{{ citation.page }}</h2>
+      <h2 id="manual-title" class="heading">{{ citation.label }}<span class="mono">s.{{ citation.page }}</span></h2>
       <button type="button" class="button button--small" @click="goBack">
         <AppIcon name="close" />Kapat
       </button>
@@ -87,7 +87,15 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem 0.5rem 1.25rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+}
+
+h2 .mono {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  white-space: nowrap;
 }
 
 /* Uzun alıntı kılavuz sayfasını ekrandan itmesin */
@@ -96,7 +104,7 @@ header {
   flex-shrink: 0;
   gap: 0.5rem;
   max-height: 30dvh;
-  padding: 0.25rem 1.25rem 1rem;
+  padding: 0.25rem 1rem 1rem;
   overflow: auto;
 }
 
@@ -110,7 +118,7 @@ mark {
 }
 
 .error {
-  margin: 0 1.25rem;
+  margin: 0 1rem;
 }
 
 .viewer {
@@ -136,7 +144,7 @@ img.zoomed {
 }
 
 .hint {
-  padding: 0.625rem 1.25rem calc(0.625rem + env(safe-area-inset-bottom));
+  padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 0.9375rem;
